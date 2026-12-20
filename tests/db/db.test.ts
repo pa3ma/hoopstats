@@ -182,3 +182,16 @@ describe('db repository', () => {
     await expect(addHomePlayer('nope', p)).rejects.toThrow('Game not found');
   });
 });
+
+describe('foul fields', () => {
+  it('recordEvent stores extra fields and updateEvent changes foulType', async () => {
+    const g = await createGame({ tournamentId: null, date: '2026-12-20', opponentName: 'O',
+      home: [{ id: 'h1', number: '4', name: 'A' }], away: [] });
+    const f = await recordEvent(g.id, 'away', 'TEAM', 'PF', { foulType: 'shooting', andOne: true, fouledPlayerId: 'h1' });
+    const ft = await recordEvent(g.id, 'home', 'h1', 'FT_MADE', { linkedFoulId: f.id });
+    expect((await db.events.get(f.id))).toMatchObject({ foulType: 'shooting', andOne: true, fouledPlayerId: 'h1' });
+    expect((await db.events.get(ft.id))?.linkedFoulId).toBe(f.id);
+    await updateEvent(f.id, { foulType: 'technical' });
+    expect((await db.events.get(f.id))?.foulType).toBe('technical');
+  });
+});

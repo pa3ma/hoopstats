@@ -1,6 +1,12 @@
 export type Side = 'home' | 'away';
 export type EventType = 'FG2_MADE'|'FG2_MISS'|'FG3_MADE'|'FG3_MISS'|'FT_MADE'|'FT_MISS'
   |'OREB'|'DREB'|'AST'|'STL'|'BLK'|'TO'|'PF';
+export type FoulType = 'personal'|'shooting'|'technical'|'unsportsmanlike'|'disqualifying';
+export const FOUL_TYPES: readonly FoulType[] = ['personal', 'shooting', 'technical', 'unsportsmanlike', 'disqualifying'];
+export const FOUL_TYPE_LABELS: Record<FoulType, string> = {
+  personal: 'パーソナル', shooting: 'シューティング', technical: 'テクニカル',
+  unsportsmanlike: 'アンスポ', disqualifying: '失格',
+};
 export const TEAM_PLAYER_ID = 'TEAM';           // "チーム/不明"
 export interface RosterPlayer { id: string; name: string; number: string; archived: boolean }
 export interface GamePlayer { id: string; number: string; name: string }   // snapshot; away name may be ''
@@ -13,7 +19,12 @@ export interface Game {
   status: 'live' | 'final'; createdAt: number;
 }
 export interface GameEvent { id: string; gameId: string; side: Side; playerId: string;
-  type: EventType; period: number; createdAt: number }
+  type: EventType; period: number; createdAt: number;
+  // PF only; absent foulType means 'personal' (legacy data).
+  foulType?: FoulType; fouledPlayerId?: string; andOne?: boolean;
+  // FT_MADE / FT_MISS only: the foul that awarded the free throw.
+  linkedFoulId?: string }
+export type EventExtra = Pick<GameEvent, 'foulType' | 'fouledPlayerId' | 'andOne' | 'linkedFoulId'>;
 export interface StatLine {
   fg2m: number; fg2a: number | null; fg3m: number; fg3a: number | null; ftm: number; fta: number | null;
   fgm: number; fga: number | null;
@@ -22,6 +33,8 @@ export interface StatLine {
   pts: number; min: number | null;
   fgPct: number | null; fg3Pct: number | null; ftPct: number | null;   // 0..1
   eff: number | null; astTo: number | null; dd: boolean; td: boolean;
+  techFouls: number; unsportsmanlikeFouls: number; disqualifyingFouls: number;
+  ftFoulsGiven: number;   // shooting fouls plus fouls any free throw is linked to
 }
 export interface PlayerLine { player: GamePlayer; stats: StatLine }
 export interface TeamBox { players: PlayerLine[]; teamRow: StatLine; totals: StatLine }

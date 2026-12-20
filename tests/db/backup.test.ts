@@ -122,3 +122,24 @@ describe('backup', () => {
     await expect(importAll(JSON.stringify({ ...file, teamName: 5 }))).rejects.toBeInstanceOf(BackupFormatError);
   });
 });
+
+describe('backup foul fields', () => {
+  async function withEvent(extra: Record<string, unknown>) {
+    await seed();
+    const b = await exportAll();
+    b.events[0] = { ...b.events[0], type: 'PF', ...extra } as never;
+    return JSON.stringify(b);
+  }
+  it('accepts events with valid foul fields', async () => {
+    await expect(importAll(await withEvent({ foulType: 'shooting', andOne: true, fouledPlayerId: 'a1' }))).resolves.toEqual({ games: 1 });
+  });
+  it('rejects invalid foulType', async () => {
+    await expect(importAll(await withEvent({ foulType: 'flagrant' }))).rejects.toBeInstanceOf(BackupFormatError);
+  });
+  it('rejects non-boolean andOne', async () => {
+    await expect(importAll(await withEvent({ andOne: 'yes' }))).rejects.toBeInstanceOf(BackupFormatError);
+  });
+  it('accepts legacy events without foul fields', async () => {
+    await expect(importAll(await withEvent({}))).resolves.toEqual({ games: 1 });
+  });
+});

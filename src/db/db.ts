@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type {
+  EventExtra,
   EventType, Game, GameEvent, GamePlayer, RosterPlayer, Side, Tournament,
 } from '../domain/types';
 
@@ -68,7 +69,7 @@ export async function createGame(input: {
 }
 
 export async function recordEvent(
-  gameId: string, side: Side, playerId: string, type: EventType,
+  gameId: string, side: Side, playerId: string, type: EventType, extra: EventExtra = {},
 ): Promise<GameEvent> {
   return db.transaction('rw', db.games, db.events, async () => {
     const game = await db.games.get(gameId);
@@ -77,7 +78,7 @@ export async function recordEvent(
       .between([gameId, Dexie.minKey], [gameId, Dexie.maxKey]).last();
     // Strictly increasing so undo / ordering are stable within one millisecond.
     const createdAt = Math.max(Date.now(), last ? last.createdAt + 1 : 0);
-    const ev: GameEvent = { id: newId(), gameId, side, playerId, type, period: game.currentPeriod, createdAt };
+    const ev: GameEvent = { ...extra, id: newId(), gameId, side, playerId, type, period: game.currentPeriod, createdAt };
     await db.events.add(ev);
     return ev;
   });
@@ -102,7 +103,7 @@ export async function deleteEvent(id: string): Promise<void> {
 }
 
 export async function updateEvent(
-  id: string, patch: Partial<Pick<GameEvent, 'side' | 'playerId' | 'type' | 'period'>>,
+  id: string, patch: Partial<Pick<GameEvent, 'side' | 'playerId' | 'type' | 'period' | 'foulType' | 'fouledPlayerId'>>,
 ): Promise<void> {
   if (patch.period !== undefined) {
     const ev = await db.events.get(id);
