@@ -52,5 +52,45 @@ ul.plain li { display: flex; gap: 12px; align-items: center; min-height: 56px; b
 .minutes-row label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0; }
 .minutes-row input { width: 96px; }
 .event-list li { flex-wrap: wrap; }
+/* -- color coding & feedback -- */
+.team-col.home { background: #eff6ff; }
+.team-col.away { background: #fff7ed; }
+.team-col.home h3 { color: #1d4ed8; }
+.team-col.away h3 { color: #c2410c; }
+.pbtn, .playbtn { transition: transform 80ms ease, box-shadow 80ms ease, opacity 120ms ease;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }
+.pbtn:active, .playbtn:active { transform: translateY(2px); box-shadow: 0 0 0 rgba(0, 0, 0, 0); }
+.pbtn.selected { border-width: 4px; transform: scale(1.05); box-shadow: 0 0 0 3px #93c5fd; z-index: 1; }
+.pbtn.team { font-weight: 600; border-style: dashed; }
+.foul-badge { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 4px;
+  font-size: 11px; font-weight: 700; color: #fff; background: #b91c1c; }
+.foul-badge.badge-U { background: #7c2d12; }
+.foul-badge.badge-D { background: #111827; }
+.playbtn { --c: #374151; background: var(--c); border: 2px solid var(--c); color: #fff; }
+.playbtn.play-miss { background: #fff; color: var(--c); border-width: 3px; }
+.play-score { --c: #15803d; }
+.play-reb { --c: #1d4ed8; }
+.play-def { --c: #7e22ce; }
+.play-to { --c: #4b5563; }
+.play-foul { --c: #ea580c; }
+.live-plays.idle .playbtn { opacity: 0.45; box-shadow: none; }
+.live-banners { display: flex; gap: 8px; align-items: center; }
+.ft-banner { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #fef3c7; border: 2px solid #f59e0b; border-radius: 10px; padding: 2px 4px 2px 12px;
+  font-size: 18px; font-weight: 700; color: #92400e; }
+.and-one { background: #15803d; border-color: #15803d; font-weight: 700; animation: pop 160ms ease-out; }
+.playbtn.ft-pending { box-shadow: 0 0 0 4px #f59e0b; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.35); } }
+@keyframes pop { from { transform: scale(0.8); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .playbtn.ft-pending, .and-one { animation: none; }
+  .pbtn, .playbtn { transition: none; }
+}
+.foul-panel .foul-types { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.foul-type { min-width: 150px; min-height: 64px; font-size: 20px; font-weight: 600;
+  background: #fff; color: #9a3412; border: 3px solid #ea580c; }
+.foul-type.foul-shooting { background: #ea580c; color: #fff; }
+.foul-type.foul-technical, .foul-type.foul-unsportsmanlike { border-color: #b91c1c; color: #b91c1c; }
+.foul-type.foul-disqualifying { border-color: #111827; color: #111827; }
 /* ===== end live input screen ===== */
 .toast.error { background: #b91c1c; top: 124px; }

@@ -17,6 +17,15 @@ type FtPending = { side: Side; playerId: string | null; foulId: string } | null
 
 const other = (side: Side): Side => (side === 'home' ? 'away' : 'home')
 
+/** Color group of a play button; misses get an outline style. */
+function playClass(type: string): string {
+  const group = /^(FG2|FG3|FT)_/.test(type) ? 'play-score'
+    : type === 'OREB' || type === 'DREB' ? 'play-reb'
+      : type === 'TO' ? 'play-to'
+        : type === 'PF' ? 'play-foul' : 'play-def'
+  return type.endsWith('_MISS') ? `${group} play-miss` : group
+}
+
 export default function LiveInput({ gameId }: { gameId: string }) {
   const game = useLiveQuery(async () => (await db.games.get(gameId)) ?? null, [gameId])
   const events = useLiveQuery(() => db.events.where('gameId').equals(gameId).toArray(), [gameId])
@@ -277,7 +286,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
         {PLAYS.map(p => (
           <button
             key={p.type}
-            className={`playbtn${ftPending && (p.type === 'FT_MADE' || p.type === 'FT_MISS') ? ' ft-pending' : ''}`}
+            className={`playbtn ${playClass(p.type)}${ftPending && (p.type === 'FT_MADE' || p.type === 'FT_MISS') ? ' ft-pending' : ''}`}
             onClick={() => play(p.type)}
           >
             {p.label}
