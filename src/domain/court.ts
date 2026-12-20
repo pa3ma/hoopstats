@@ -6,7 +6,7 @@ export function onCourtIds(game: Game, side: Side): string[] {
   return game.onCourt?.[side] ?? game[side].slice(0, 5).map(p => p.id);
 }
 
-export interface FoulMark { code: 'P' | 'T' | 'U' | 'D'; ft: number; type: FoulType }
+export interface FoulMark { id: string; code: 'P' | 'T' | 'U' | 'D'; ft: number; type: FoulType }
 
 const CODE: Record<FoulType, FoulMark['code']> = {
   personal: 'P', shooting: 'P', technical: 'T', unsportsmanlike: 'U', disqualifying: 'D',
@@ -21,7 +21,7 @@ export function foulMarks(events: GameEvent[], side: Side, playerId: string): Fo
     .sort((a, b) => a.createdAt - b.createdAt)
     .map(e => {
       const type = e.foulType ?? 'personal';
-      return { code: CODE[type], ft: type === 'shooting' ? fts.get(e.id) ?? 0 : 0, type };
+      return { id: e.id, code: CODE[type], ft: type === 'shooting' ? fts.get(e.id) ?? 0 : 0, type };
     });
 }
 

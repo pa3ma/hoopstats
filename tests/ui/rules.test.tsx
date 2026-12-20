@@ -16,7 +16,7 @@ async function setup(period = 1) {
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const ftBtn = () => screen.getByRole('button', { name: 'FT○' }) as HTMLButtonElement;
 async function foul(type: string, fouled?: RegExp) {
-  click(/^#4/); click('PF');
+  fireEvent.click(within(screen.getByRole('group', { name: '相手コート' })).getByRole('button', { name: /^#4(?! ファウル)/ })); click('PF');
   const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
   fireEvent.click(within(panel).getByRole('button', { name: type }));
   if (fouled) fireEvent.click(within(panel).getByRole('button', { name: fouled }));

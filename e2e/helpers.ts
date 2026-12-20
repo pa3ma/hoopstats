@@ -33,7 +33,7 @@ export async function startGame(page: Page, opponent: string, away: string[]) {
 /** Select a player button (by label prefix within a side) and press a play button n times. */
 export async function play(page: Page, side: 'home' | 'away', label: string, type: string, n = 1) {
   for (let i = 0; i < n; i++) {
-    await page.locator(`.team-col.${side}`).getByRole('button', { name: new RegExp(`^${label}( |$)`) }).click()
+    await playerButton(page, side, label).click()
     await page.getByRole('button', { name: type, exact: true }).click()
     // PF opens the foul-type panel; closing it records a personal foul.
     if (type === 'PF') await page.getByRole('button', { name: '閉じる（パーソナル）' }).click()
@@ -42,8 +42,13 @@ export async function play(page: Page, side: 'home' | 'away', label: string, typ
 
 /** Record a shooting foul by `label` on `side` with no fouled player chosen, so the other side gets FTs. */
 export async function shootingFoul(page: Page, side: 'home' | 'away', label: string) {
-  await page.locator(`.team-col.${side}`).getByRole('button', { name: new RegExp(`^${label}( |$)`) }).click()
+  await playerButton(page, side, label).click()
   await page.getByRole('button', { name: 'PF', exact: true }).click()
   await page.getByRole('button', { name: 'シューティング' }).click()
   await page.getByRole('button', { name: '指定しない' }).click()
+}
+
+/** The court player button whose label starts with `label` (e.g. "#7"). */
+export function playerButton(page: Page, side: 'home' | 'away', label: string) {
+  return page.locator(`.team-col.${side} .pbtn`).filter({ hasText: new RegExp(`^${label}(\\s|$|PTS)`) }).first()
 }

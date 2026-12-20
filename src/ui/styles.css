@@ -179,3 +179,19 @@ ul.plain li { display: flex; gap: 12px; align-items: center; min-height: 56px; b
 .score-table { margin: 8px 0; }
 .score-table th:nth-child(2), .score-table td:nth-child(2) { position: static; border-right: 0; }
 .score-table td:last-child, .score-table th:last-child { font-weight: 800; border-left: 2px solid #9ca3af; }
+/* -- mirrored away side, horizontal double strike, corrections -- */
+.to-box.struck { background:
+  linear-gradient(#374151, #374151) 0 40% / 100% 2px no-repeat,
+  linear-gradient(#374151, #374151) 0 62% / 100% 2px no-repeat, #e5e7eb; }
+.team-col.away .team-head { flex-direction: row-reverse; }
+.team-col.away .timeouts { flex-direction: row-reverse; }
+.team-col.away .court-row { flex-direction: row-reverse; }
+.team-col.away .court-row .pbtn { align-items: flex-end; }
+.team-col.away .court-row .pbtn .pname { text-align: right; }
+button.fbox { min-height: 0; padding: 0; cursor: pointer; }
+.ft-end { background: #92400e; border-color: #92400e; font-weight: 700; }
+button.danger { background: #b91c1c; border-color: #b91c1c; }
+.ft-end { white-space: nowrap; min-height: 40px; padding: 2px 10px; font-size: 16px; }
+.ft-banner > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 16px; }
+.ft-banner .ft-count { margin-left: auto; margin-right: 4px; flex: none; }
+.foul-type[aria-pressed="true"] { box-shadow: 0 0 0 4px #2563eb; }

@@ -22,17 +22,22 @@ export function playerLabel(game: Game, side: Side, playerId: string): string {
   return p ? `#${p.number} ${p.name}`.trim() : '?'
 }
 
-export default function EventList({ game, onClose }: { game: Game; onClose: () => void }) {
-  const [filter, setFilter] = useState<string>(String(game.currentPeriod))
+export default function EventList({ game, player, onClose }: {
+  game: Game; player?: { side: Side; playerId: string }; onClose: () => void
+}) {
+  // Opened for one player: show that player's plays across all periods.
+  const [only, setOnly] = useState(player ?? null)
+  const [filter, setFilter] = useState<string>(player ? 'all' : String(game.currentPeriod))
   const events = useLiveQuery(() => db.events.where('gameId').equals(game.id).toArray(), [game.id])
   const rows = (events ?? [])
     .filter((e: GameEvent) => filter === 'all' || e.period === Number(filter))
+    .filter((e: GameEvent) => !only || (e.side === only.side && e.playerId === only.playerId))
     .sort((a, b) => b.createdAt - a.createdAt)
 
   return (
     <div className="modal-backdrop">
       <div className="modal" role="dialog" aria-label="プレー一覧">
-        <h2>プレー一覧</h2>
+        <h2>{only ? `プレー一覧: ${playerLabel(game, only.side, only.playerId)}` : 'プレー一覧'}</h2>
         <div className="row">
           <select aria-label="ピリオド絞り込み" value={filter} onChange={e => setFilter(e.target.value)}>
             <option value="all">すべて</option>
@@ -40,6 +45,7 @@ export default function EventList({ game, onClose }: { game: Game; onClose: () =
               <option key={p} value={String(p)}>{periodLabel(p)}</option>
             ))}
           </select>
+          {only && <button className="secondary" onClick={() => setOnly(null)}>全員を表示</button>}
           <button className="secondary" onClick={onClose}>閉じる</button>
         </div>
         <ul className="plain event-list">

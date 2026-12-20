@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
-  db, recordEvent, undoLastEvent, setPeriod, addAwayPlayer, addHomePlayer, removeLastPeriod, finishGame,
+  db, recordEvent as dbRecordEvent, undoLastEvent, restoreEvent, updateEvent, deleteEvent, setPeriod, addAwayPlayer, addHomePlayer, removeLastPeriod, finishGame,
   substitute, toggleTimeout,
 } from '../../db/db'
 import { ftAward, foulMarks, onCourtIds, teamFouls, timeoutSegmentOf, timeoutSegments } from '../../domain/court'
 import { computeBoxScore, periodLabel } from '../../domain/stats'
-import { TEAM_PLAYER_ID } from '../../domain/types'
-import type { EventExtra, FoulType, Game, GamePlayer, Side } from '../../domain/types'
+import { FOUL_TYPES, FOUL_TYPE_LABELS, TEAM_PLAYER_ID } from '../../domain/types'
+import type { EventExtra, FoulType, Game, GameEvent, GamePlayer, Side } from '../../domain/types'
 import { navigate } from '../../App'
 import MinutesDialog from '../components/MinutesDialog'
 import EventList, { PLAYS, playLabel, playerLabel } from '../components/EventList'
@@ -50,6 +50,10 @@ export default function LiveInput({ gameId }: { gameId: string }) {
   const andOneTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [ftPending, setFtPending] = useState<FtPending>(null)
   const [subIn, setSubIn] = useState<Selection>(null)
+  // Events removed by undo, most recent last; any new record clears it.
+  const [redoStack, setRedoStack] = useState<GameEvent[]>([])
+  const [editFoul, setEditFoul] = useState<string | null>(null)
+  const [listFor, setListFor] = useState<Selection>(null)
 
   useEffect(() => () => {
     clearTimeout(timer.current)
@@ -105,6 +109,11 @@ export default function LiveInput({ gameId }: { gameId: string }) {
     }
     setSelected(null)
     setSubIn({ side, playerId })
+  }
+
+  const recordEvent: typeof dbRecordEvent = async (...args) => {
+    setRedoStack([])
+    return dbRecordEvent(...args)
   }
 
   function showAndOne(sel: Selection) {
@@ -212,7 +221,18 @@ export default function LiveInput({ gameId }: { gameId: string }) {
     setFtPending(null)
     await guarded(async () => {
       const removed = await undoLastEvent(game.id)
+      if (removed) setRedoStack(st => [...st, removed])
       if (removed) showToast(`取り消し: ${playerLabel(game, removed.side, removed.playerId)} ${playLabel(removed.type)}`)
+    })
+  }
+
+  async function redo() {
+    const ev = redoStack[redoStack.length - 1]
+    if (!game || !ev) return
+    await guarded(async () => {
+      await restoreEvent(ev)
+      setRedoStack(st => st.slice(0, -1))
+      showToast(`やり直し: ${playerLabel(game, ev.side, ev.playerId)} ${playLabel(ev.type)}`)
     })
   }
 
@@ -320,9 +340,12 @@ export default function LiveInput({ gameId }: { gameId: string }) {
                   {Array.from({ length: Math.max(5, marks.length) }, (_, i) => {
                     const m = marks[i]
                     return (
-                      <span key={i} className={`fbox${m ? ` f-${m.type}` : ''}`} aria-hidden="true">
-                        {m && m.code}{m && m.ft > 0 && <sub>{m.ft}</sub>}
-                      </span>
+                      m ? (
+                        <button key={i} className={`fbox f-${m.type}`} aria-label={`#${p.number} ファウル${i + 1}を修正`}
+                          onClick={() => setEditFoul(m.id)}>
+                          {m.code}{m.ft > 0 && <sub>{m.ft}</sub>}
+                        </button>
+                      ) : <span key={i} className="fbox" aria-hidden="true" />
                     )
                   })}
                 </span>
@@ -384,7 +407,8 @@ export default function LiveInput({ gameId }: { gameId: string }) {
         </div>
         <button className="secondary" onClick={() => void undo()}>取り消し</button>
         <button className="secondary" onClick={() => setDialog('minutes')}>MIN</button>
-        <button className="secondary" onClick={() => setDialog('events')}>プレー一覧</button>
+        <button className="secondary" disabled={redoStack.length === 0} onClick={() => void redo()}>やり直し</button>
+        <button className="secondary" onClick={() => { setListFor(selected); setDialog('events') }}>プレー一覧</button>
         <button onClick={finish}>試合終了</button>
       </header>
       <div className="live-board">
@@ -409,7 +433,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
             <div className="ft-banner">
               <span>{ftPending.playerId ? `FT待ち: ${playerLabel(game, ftPending.side, ftPending.playerId)}` : 'FT待ち'}</span>
               <span className="ft-count">{`${ftPending.count}/${ftPending.max}`}</span>
-              <button className="secondary" aria-label="FT待ちを解除" onClick={() => setFtPending(null)}>×</button>
+              <button className="ft-end" onClick={() => { setFtPending(null); setSelected(null) }}>FT終了</button>
             </div>
           )}
           {andOne && <button className="and-one" onClick={() => void addAndOne()}>＋1（カウント）</button>}
@@ -418,7 +442,8 @@ export default function LiveInput({ gameId }: { gameId: string }) {
               <button
                 key={p.type}
                 className={`playbtn ${playClass(p.type)}${ftPending && (p.type === 'FT_MADE' || p.type === 'FT_MISS') ? ' ft-pending' : ''}`}
-                disabled={!ftPending && (p.type === 'FT_MADE' || p.type === 'FT_MISS')}
+                // FT mode: only FT○/FT× while free throws are pending; FT only then.
+                disabled={(p.type === 'FT_MADE' || p.type === 'FT_MISS') ? !ftPending : !!ftPending}
                 onClick={() => play(p.type)}
               >
                 {p.label}
@@ -456,7 +481,31 @@ export default function LiveInput({ gameId }: { gameId: string }) {
         </div>
       )}
       {dialog === 'minutes' && <MinutesDialog game={game as Game} onClose={() => setDialog(null)} />}
-      {dialog === 'events' && <EventList game={game as Game} onClose={() => setDialog(null)} />}
+      {dialog === 'events' && <EventList game={game as Game} player={listFor ?? undefined} onClose={() => setDialog(null)} />}
+      {editFoul && (() => {
+        const ev = events.find(e => e.id === editFoul)
+        if (!ev) return null
+        const close = () => setEditFoul(null)
+        return (
+          <div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) close() }}>
+            <div className="modal foul-panel" role="dialog" aria-label="ファウルを修正">
+              <h2>{`ファウルを修正: ${playerLabel(game, ev.side, ev.playerId)}`}</h2>
+              <div className="foul-types">
+                {FOUL_TYPES.map(t => (
+                  <button key={t} className={`foul-type foul-${t}`} aria-pressed={(ev.foulType ?? 'personal') === t}
+                    onClick={() => { close(); void guarded(() => updateEvent(ev.id, { foulType: t })) }}>
+                    {FOUL_TYPE_LABELS[t]}
+                  </button>
+                ))}
+              </div>
+              <div className="row">
+                <button className="danger" onClick={() => { close(); void guarded(() => deleteEvent(ev.id)) }}>削除</button>
+                <button className="secondary" onClick={close}>閉じる</button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }
