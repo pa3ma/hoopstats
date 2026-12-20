@@ -1,0 +1,33 @@
+import { periodLabel } from './stats';
+import type { FoulType, Game, GameEvent, Side } from './types';
+
+/** Ids of the players on court; legacy games default to the first five of the list. */
+export function onCourtIds(game: Game, side: Side): string[] {
+  return game.onCourt?.[side] ?? game[side].slice(0, 5).map(p => p.id);
+}
+
+export interface FoulMark { code: 'P' | 'T' | 'U' | 'D'; ft: number; type: FoulType }
+
+const CODE: Record<FoulType, FoulMark['code']> = {
+  personal: 'P', shooting: 'P', technical: 'T', unsportsmanlike: 'U', disqualifying: 'D',
+};
+
+/** Score-sheet marks for one player's fouls, in order; `ft` is the linked free throw count of shooting fouls. */
+export function foulMarks(events: GameEvent[], side: Side, playerId: string): FoulMark[] {
+  const fts = new Map<string, number>();
+  for (const e of events) if (e.linkedFoulId) fts.set(e.linkedFoulId, (fts.get(e.linkedFoulId) ?? 0) + 1);
+  return events
+    .filter(e => e.type === 'PF' && e.side === side && e.playerId === playerId)
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map(e => {
+      const type = e.foulType ?? 'personal';
+      return { code: CODE[type], ft: type === 'shooting' ? fts.get(e.id) ?? 0 : 0, type };
+    });
+}
+
+/** Timeout segments shown for a game: first half 2, second half 3, one per overtime. */
+export function timeoutSegments(periodCount: number): { label: string; max: number }[] {
+  const segs = [{ label: '前半', max: 2 }, { label: '後半', max: 3 }];
+  for (let p = 5; p <= periodCount; p++) segs.push({ label: periodLabel(p), max: 1 });
+  return segs;
+}

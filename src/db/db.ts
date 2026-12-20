@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { onCourtIds, timeoutSegments } from '../domain/court';
 import type {
   EventExtra,
   EventType, Game, GameEvent, GamePlayer, RosterPlayer, Side, Tournament,
@@ -194,5 +195,40 @@ export async function reopenGame(gameId: string): Promise<void> {
   await db.transaction('rw', db.games, async () => {
     if (!(await db.games.get(gameId))) throw new Error(NOT_FOUND);
     await db.games.update(gameId, { status: 'live' });
+  });
+}
+
+/** Put `inId` on court in place of `outId`, or into a free spot when `outId` is null (max five). */
+export async function substitute(gameId: string, side: Side, inId: string, outId: string | null): Promise<void> {
+  await db.transaction('rw', db.games, async () => {
+    const game = await db.games.get(gameId);
+    if (!game) throw new Error(NOT_FOUND);
+    const court = onCourtIds(game, side).filter(id => id !== inId || outId === null);
+    let next: string[];
+    if (outId === null) {
+      if (court.includes(inId) || court.length >= 5) return;
+      next = [...court, inId];
+    } else {
+      const i = court.indexOf(outId);
+      if (i < 0) return;
+      next = court.map(id => (id === outId ? inId : id));
+    }
+    const other = side === 'home' ? 'away' : 'home';
+    const onCourt = { [side]: next, [other]: onCourtIds(game, other) } as { home: string[]; away: string[] };
+    await db.games.update(gameId, { onCourt });
+  });
+}
+
+/** Add (filled=false) or remove (filled=true) one timeout in a segment, clamped to the segment's max. */
+export async function toggleTimeout(gameId: string, side: Side, segment: number, filled: boolean): Promise<void> {
+  await db.transaction('rw', db.games, async () => {
+    const game = await db.games.get(gameId);
+    if (!game) throw new Error(NOT_FOUND);
+    const max = timeoutSegments(Math.max(game.periodCount, segment + 3))[segment]?.max ?? 0;
+    const t = { home: [...(game.timeouts?.home ?? [])], away: [...(game.timeouts?.away ?? [])] };
+    const cur = t[side][segment] ?? 0;
+    for (let i = t[side].length; i < segment; i++) t[side][i] = 0;
+    t[side][segment] = Math.min(max, Math.max(0, cur + (filled ? -1 : 1)));
+    await db.games.update(gameId, { timeouts: t });
   });
 }
