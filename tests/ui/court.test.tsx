@@ -81,4 +81,35 @@ describe('court and bench', () => {
     const table = await screen.findByRole('table', { name: 'クォーター別得点' });
     await waitFor(() => expect(within(table).getAllByRole('cell').map(c => c.textContent).slice(0, 2)).toEqual(['3', '0']));
   });
+
+  it('shooting foul on a bench player does not preselect the hidden player', async () => {
+    await setup();
+    fireEvent.click(within(screen.getByRole('group', { name: '相手コート' })).getByRole('button', { name: /^#4/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'PF' }));
+    const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'シューティング' }));
+    fireEvent.click(within(panel).getByRole('button', { name: /#6 選手6/ }));
+    await screen.findByText('FT待ち: #6 選手6');
+    fireEvent.click(screen.getByRole('button', { name: 'FT○' }));
+    await new Promise(r => setTimeout(r, 50));
+    expect(await db.events.count()).toBe(1);
+  });
+
+  it('subbing out the pending shooter moves FT pending to the substitute', async () => {
+    await setup();
+    fireEvent.click(within(screen.getByRole('group', { name: '相手コート' })).getByRole('button', { name: /^#4/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'PF' }));
+    const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'シューティング' }));
+    fireEvent.click(within(panel).getByRole('button', { name: /#1 選手1/ }));
+    await screen.findByText('FT待ち: #1 選手1');
+    fireEvent.click(within(bench()).getByRole('button', { name: /^#6 / }));
+    fireEvent.click(within(court()).getByRole('button', { name: /^#1 / }));
+    await screen.findByText('FT待ち: #6 選手6');
+    fireEvent.click(await within(court()).findByRole('button', { name: /^#6 / }));
+    fireEvent.click(screen.getByRole('button', { name: 'FT○' }));
+    await waitFor(async () => expect(await db.events.count()).toBe(2));
+    const evs = (await db.events.toArray()).sort((a, b) => a.createdAt - b.createdAt);
+    expect(evs[1]).toMatchObject({ playerId: 'h6', linkedFoulId: evs[0].id });
+  });
 });

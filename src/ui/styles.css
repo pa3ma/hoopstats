@@ -148,3 +148,4 @@ ul.plain li { display: flex; gap: 12px; align-items: center; min-height: 56px; b
 .live-board > * { min-height: 0; overflow: hidden; }
 .live .toast { top: auto; bottom: 140px; }
 .live .toast.error { bottom: 196px; }
+.live .toast { pointer-events: none; }

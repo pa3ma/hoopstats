@@ -68,7 +68,11 @@ export default function LiveInput({ gameId }: { gameId: string }) {
   function select(side: Side, playerId: string) {
     if (subIn) {
       setSubIn(null)
-      if (subIn.side === side && game) {
+      if (subIn.side === side && game && playerId !== TEAM_PLAYER_ID) {
+        // The substitute takes over free throws pending for the player going out.
+        if (ftPending?.side === side && ftPending.playerId === playerId) {
+          setFtPending({ ...ftPending, playerId: subIn.playerId })
+        }
         void guarded(() => substitute(game.id, side, subIn.playerId, playerId))
         return
       }
@@ -101,7 +105,9 @@ export default function LiveInput({ gameId }: { gameId: string }) {
   /** Start waiting for free throws awarded by `foulId`; preselect the shooter when known. */
   function startFt(side: Side, playerId: string | null, foulId: string) {
     setFtPending({ side, playerId, foulId })
-    setSelected(playerId ? { side, playerId } : null)
+    // Preselect only a visible (on-court) shooter.
+    const visible = playerId && game && onCourtIds(game, side).includes(playerId)
+    setSelected(visible ? { side, playerId } : null)
   }
 
   function showToast(text: string) {
