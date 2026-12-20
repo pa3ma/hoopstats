@@ -16,7 +16,8 @@ export async function shareImages(files: File[]): Promise<'shared' | 'cancelled'
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    // Revoke later: Safari can cancel the download if the URL is revoked synchronously.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return 'downloaded';
 }

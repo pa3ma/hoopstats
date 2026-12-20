@@ -4,6 +4,7 @@ import { shareImages } from '../../src/share/share';
 const files = [new File(['a'], 'a.png', { type: 'image/png' }), new File(['b'], 'b.png', { type: 'image/png' })];
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -29,6 +30,7 @@ describe('shareImages', () => {
   });
 
   it('falls back to download when canShare missing', async () => {
+    vi.useFakeTimers();
     vi.stubGlobal('navigator', {});
     const create = vi.fn().mockReturnValue('blob:x');
     const revoke = vi.fn();
@@ -41,6 +43,9 @@ describe('shareImages', () => {
     expect(click).toHaveBeenCalledTimes(2);
     expect(names).toEqual(['a.png', 'b.png']);
     expect(create).toHaveBeenCalledTimes(2);
+    expect(revoke).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(revoke).toHaveBeenCalledTimes(2);
     expect(revoke).toHaveBeenCalledWith('blob:x');
   });
 
