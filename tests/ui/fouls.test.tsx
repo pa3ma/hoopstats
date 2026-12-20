@@ -117,25 +117,23 @@ describe('fouls in live input', () => {
 });
 
 describe('foul display', () => {
-  it('two technicals mark player warn with T badges', async () => {
+  it('two technicals mark foul boxes warn', async () => {
     await setup();
     for (let i = 0; i < 2; i++) {
       click(/#7 田中/); click('PF');
       fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: 'テクニカル' }));
       await waitFor(async () => expect(await db.events.count()).toBe(i + 1));
     }
-    const btn = await screen.findByRole('button', { name: /#7 田中/ });
-    await waitFor(() => expect(btn.className).toContain('foul-warn'));
-    expect(within(btn).getAllByText('T')).toHaveLength(2);
+    const boxes = await screen.findByLabelText('#7 ファウル T T');
+    expect(boxes.className).toContain('foul-warn');
   });
 
-  it('disqualifying marks warn with D badge', async () => {
+  it('disqualifying marks foul boxes warn with D', async () => {
     await setup();
     click(/#8 鈴木/); click('PF');
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: '失格' }));
-    const btn = await screen.findByRole('button', { name: /#8 鈴木/ });
-    await waitFor(() => expect(btn.className).toContain('foul-warn'));
-    expect(within(btn).getByText('D')).toBeTruthy();
+    const boxes = await screen.findByLabelText('#8 ファウル D');
+    expect(boxes.className).toContain('foul-warn');
   });
 
   it('result shows FT与 column', async () => {
