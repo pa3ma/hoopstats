@@ -31,3 +31,25 @@ export function timeoutSegments(periodCount: number): { label: string; max: numb
   for (let p = 5; p <= periodCount; p++) segs.push({ label: periodLabel(p), max: 1 });
   return segs;
 }
+
+/** Timeout segment of a period: 0 first half, 1 second half, 2+ each overtime. */
+export function timeoutSegmentOf(period: number): number {
+  return period <= 2 ? 0 : period <= 4 ? 1 : period - 3;
+}
+
+/** Team fouls of a side in the foul period of `period` (overtimes continue the fourth quarter). */
+export function teamFouls(events: GameEvent[], side: Side, period: number): number {
+  const inGroup = (p: number) => (period >= 4 ? p >= 4 : p === period);
+  return events.filter(e => e.type === 'PF' && e.side === side && inGroup(e.period)).length;
+}
+
+/** Most free throws a foul can award; 0 when it awards none. `teamFoulsBefore` excludes this foul. */
+export function ftAward(foulType: FoulType, teamFoulsBefore: number): number {
+  switch (foulType) {
+    case 'shooting': return 3;
+    case 'technical': return 1;
+    case 'unsportsmanlike':
+    case 'disqualifying': return 2;
+    default: return teamFoulsBefore >= 4 ? 2 : 0;
+  }
+}

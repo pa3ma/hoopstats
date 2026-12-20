@@ -91,9 +91,7 @@ describe('fouls in live input', () => {
     await screen.findByText('FT待ち: #7 田中');
     click(/#8 鈴木/);
     expect(screen.queryByText(/FT待ち/)).toBeNull();
-    click('FT○');
-    await waitFor(async () => expect(await db.events.count()).toBe(3));
-    expect((await events())[2].linkedFoulId).toBeUndefined();
+    expect((screen.getByRole('button', { name: 'FT○' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('undo hides and-one button', async () => {

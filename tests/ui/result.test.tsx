@@ -50,6 +50,15 @@ describe('GameResult', () => {
     expect(cells[12]).toBe('\u2212');
   });
 
+  it('tapping a player row highlights it', async () => {
+    await openResult();
+    const row = within(screen.getAllByRole('table')[1]).getByText('田中').closest('tr')!;
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-selected')).toBe('false');
+  });
+
   it('share button passes png files to shareImages', async () => {
     await openResult();
     fireEvent.click(screen.getByRole('button', { name: '画像で共有' }));

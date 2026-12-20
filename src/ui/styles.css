@@ -149,3 +149,33 @@ ul.plain li { display: flex; gap: 12px; align-items: center; min-height: 56px; b
 .live .toast { top: auto; bottom: 140px; }
 .live .toast.error { bottom: 196px; }
 .live .toast { pointer-events: none; }
+/* -- FT / timeout rules -- */
+.to-box.struck { background: repeating-linear-gradient(-45deg, transparent 0 13px, #374151 13px 15px, transparent 15px 19px, #374151 19px 21px, transparent 21px 40px), #e5e7eb; }
+.to-box:disabled { opacity: 1; cursor: not-allowed; border-color: #d1d5db; }
+.to-box:disabled:not(.used):not(.struck) { background: #f3f4f6; }
+.playbtn:disabled { opacity: 0.25; box-shadow: none; }
+.ft-count { margin-left: auto; margin-right: 8px; font-size: 20px; }
+.shoot-pct { font-size: 12px; color: #374151; white-space: nowrap; }
+.pbtn.selected .shoot-pct { color: #dbeafe; }
+
+/* -- result box score table -- */
+.box-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.box-table { border-collapse: separate; border-spacing: 0; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.box-table th, .box-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid #e5e7eb; }
+.box-table th { position: sticky; top: 0; background: #1f2937; color: #fff; z-index: 2; font-size: 15px; }
+.box-table th:nth-child(-n+2), .box-table td:nth-child(-n+2) { position: sticky; text-align: left; z-index: 1; }
+.box-table th:nth-child(-n+2) { z-index: 3; }
+.box-table th:first-child, .box-table td:first-child { left: 0; min-width: 44px; }
+.box-table th:nth-child(2), .box-table td:nth-child(2) { left: 44px; border-right: 2px solid #9ca3af; }
+.box-table tbody td:nth-child(-n+2) { background: inherit; font-weight: 700; }
+.box-table tbody tr { background: #fff; }
+.box-table tbody tr:nth-child(even) { background: #f3f4f6; }
+.box-table tbody tr.hl { background: #fef3c7; }
+.box-table .grp { border-left: 2px solid #9ca3af; }
+.box-table td.pts { font-weight: 800; color: #1d4ed8; }
+.box-table tr.sum { background: #e5e7eb; font-weight: 700; }
+.box-table tr.sum:first-of-type, .box-table tr.sum + tr.sum { }
+.box-table tbody tr.sum:nth-last-child(2) td { border-top: 2px solid #374151; }
+.score-table { margin: 8px 0; }
+.score-table th:nth-child(2), .score-table td:nth-child(2) { position: static; border-right: 0; }
+.score-table td:last-child, .score-table th:last-child { font-weight: 800; border-left: 2px solid #9ca3af; }
