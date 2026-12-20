@@ -3,13 +3,14 @@ import { IMAGE_COLUMNS, type ImageLayout } from './layout';
 const WIDTH = 1200;
 const PAD = 24;
 const FONT = "-apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif";
-const BODY_PX = 28;
+const BODY_PX = 26;
 const ROW_H = 44;
 const TITLE_PX = 40;
 const SCORE_PX = 56;
 const HEADER_H = 150;
 // Column widths (px) matching IMAGE_COLUMNS; sums to WIDTH - 2 * PAD.
-const COL_W = [56, 200, 56, 66, 84, 84, 84, 52, 52, 62, 62, 62, 62, 52, 52, 66];
+// Name column fits 8 full-width Japanese characters; FG/3P/FT fit '10-20'.
+const COL_W = [48, 244, 54, 64, 88, 88, 88, 46, 46, 56, 56, 56, 56, 46, 46, 70];
 const NAME_COL = 1;
 
 function computeHeight(layout: ImageLayout): number {
@@ -56,10 +57,14 @@ export async function renderLayoutToPng(layout: ImageLayout): Promise<Blob> {
   ctx.font = `${BODY_PX}px ${FONT}`;
   ctx.fillText(h.date, PAD, y);
   ctx.font = `bold ${TITLE_PX}px ${FONT}`;
-  ctx.fillText(`${h.homeName} vs ${h.awayName}`, PAD, y + 44);
   ctx.textAlign = 'right';
   ctx.font = `bold ${SCORE_PX}px ${FONT}`;
+  const scoreW = ctx.measureText(h.score).width;
   ctx.fillText(h.score, WIDTH - PAD, y + 40);
+  // Title is squeezed to the space left of the score so long team names never overlap it.
+  ctx.textAlign = 'left';
+  ctx.font = `bold ${TITLE_PX}px ${FONT}`;
+  ctx.fillText(`${h.homeName} vs ${h.awayName}`, PAD, y + 44, WIDTH - 2 * PAD - scoreW - 24);
   y += HEADER_H;
 
   // Period score table: first column wide, then equal columns.
