@@ -39,3 +39,11 @@ export async function play(page: Page, side: 'home' | 'away', label: string, typ
     if (type === 'PF') await page.getByRole('button', { name: '閉じる（パーソナル）' }).click()
   }
 }
+
+/** Record a shooting foul by `label` on `side` with no fouled player chosen, so the other side gets FTs. */
+export async function shootingFoul(page: Page, side: 'home' | 'away', label: string) {
+  await page.locator(`.team-col.${side}`).getByRole('button', { name: new RegExp(`^${label}( |$)`) }).click()
+  await page.getByRole('button', { name: 'PF', exact: true }).click()
+  await page.getByRole('button', { name: 'シューティング' }).click()
+  await page.getByRole('button', { name: '指定しない' }).click()
+}

@@ -4,7 +4,7 @@ import {
   db, recordEvent, undoLastEvent, setPeriod, addAwayPlayer, addHomePlayer, removeLastPeriod, finishGame,
   substitute, toggleTimeout,
 } from '../../db/db'
-import { foulMarks, onCourtIds, timeoutSegments } from '../../domain/court'
+import { ftAward, foulMarks, onCourtIds, teamFouls, timeoutSegmentOf, timeoutSegments } from '../../domain/court'
 import { computeBoxScore, periodLabel } from '../../domain/stats'
 import { TEAM_PLAYER_ID } from '../../domain/types'
 import type { EventExtra, FoulType, Game, GamePlayer, Side } from '../../domain/types'
@@ -15,7 +15,13 @@ import FoulPanel from '../components/FoulPanel'
 
 type Selection = { side: Side; playerId: string } | null
 /** Free throws awarded by a foul: the shooter (if known) and the foul to link them to. */
-type FtPending = { side: Side; playerId: string | null; foulId: string } | null
+type FtPending = { side: Side; playerId: string | null; foulId: string; max: number; count: number } | null
+
+/** "made/att pct%" for the live court; − when there are no attempts or they are not recorded. */
+function shot(m: number, a: number | null): string {
+  if (a === null) return `${m}/−`
+  return a === 0 ? '0/0 −' : `${m}/${a} ${Math.round((m / a) * 100)}%`
+}
 
 const other = (side: Side): Side => (side === 'home' ? 'away' : 'home')
 
@@ -80,6 +86,11 @@ export default function LiveInput({ gameId }: { gameId: string }) {
     if (ftPending && !(ftPending.side === side && (ftPending.playerId === null || ftPending.playerId === playerId))) {
       setFtPending(null)
     }
+    // Tapping the pending shooter again keeps them selected for the next free throw.
+    if (ftPending && ftPending.side === side && ftPending.playerId === playerId) {
+      setSelected({ side, playerId })
+      return
+    }
     setSelected(s => (s && s.side === side && s.playerId === playerId ? null : { side, playerId }))
   }
 
@@ -103,8 +114,8 @@ export default function LiveInput({ gameId }: { gameId: string }) {
   }
 
   /** Start waiting for free throws awarded by `foulId`; preselect the shooter when known. */
-  function startFt(side: Side, playerId: string | null, foulId: string) {
-    setFtPending({ side, playerId, foulId })
+  function startFt(side: Side, playerId: string | null, foulId: string, max: number) {
+    setFtPending({ side, playerId, foulId, max, count: 0 })
     // Preselect only a visible (on-court) shooter.
     const visible = playerId && game && onCourtIds(game, side).includes(playerId)
     setSelected(visible ? { side, playerId } : null)
@@ -148,13 +159,23 @@ export default function LiveInput({ gameId }: { gameId: string }) {
     const isFt = type === 'FT_MADE' || type === 'FT_MISS'
     const link = isFt && ftPending && ftPending.side === side
       && (ftPending.playerId === null || ftPending.playerId === playerId) ? ftPending.foulId : undefined
+    // Free throws are only awarded by a foul.
+    if (isFt && !link) return
     if (!link) setFtPending(null)
     showAndOne(null)
     await guarded(async () => {
       await recordEvent(game.id, side, playerId, type, link ? { linkedFoulId: link } : {})
       showToast(`${playerLabel(game, side, playerId)} ${playLabel(type)}`)
-      // Keep the shooter selected while free throws are pending.
-      if (link) setSelected({ side, playerId })
+      // Keep the shooter selected while free throws remain; end after the last one.
+      if (link && ftPending) {
+        const count = ftPending.count + 1
+        if (count >= ftPending.max) {
+          setFtPending(null)
+        } else {
+          setFtPending({ ...ftPending, playerId: ftPending.playerId ?? playerId, count })
+          setSelected({ side, playerId })
+        }
+      }
       if (type === 'FG2_MADE' || type === 'FG3_MADE') showAndOne({ side, playerId })
     }, '記録できませんでした。もう一度押してください')
   }
@@ -165,10 +186,11 @@ export default function LiveInput({ gameId }: { gameId: string }) {
     setFtPending(null)
     showAndOne(null)
     const extra: EventExtra = { foulType, ...(fouledPlayerId ? { fouledPlayerId } : {}) }
+    const max = ftAward(foulType, teamFouls(events ?? [], by.side, game.currentPeriod))
     await guarded(async () => {
       const foul = await recordEvent(game.id, by.side, by.playerId, 'PF', extra)
       showToast(`${playerLabel(game, by.side, by.playerId)} PF`)
-      if (foulType === 'shooting') startFt(other(by.side), fouledPlayerId ?? null, foul.id)
+      if (max > 0) startFt(other(by.side), foulType === 'shooting' ? fouledPlayerId ?? null : null, foul.id, max)
     }, '記録できませんでした。もう一度押してください')
   }
 
@@ -180,7 +202,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
       const foul = await recordEvent(game.id, other(shooter.side), TEAM_PLAYER_ID, 'PF',
         { foulType: 'shooting', andOne: true, fouledPlayerId: shooter.playerId })
       showToast(`${playerLabel(game, shooter.side, shooter.playerId)} カウント`)
-      startFt(shooter.side, shooter.playerId, foul.id)
+      startFt(shooter.side, shooter.playerId, foul.id, 1)
     }, '記録できませんでした。もう一度押してください')
   }
 
@@ -234,6 +256,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
     const ids = onCourtIds(game, side)
     const teamName = side === 'home' ? '自チーム' : '相手'
     const segs = timeoutSegments(game.periodCount)
+    const curSeg = timeoutSegmentOf(game.currentPeriod)
     return (
       <section className={`team-col ${side}`}>
         <div className="team-head">
@@ -246,10 +269,13 @@ export default function LiveInput({ gameId }: { gameId: string }) {
             <span key={si} className="to-seg" title={seg.label}>
               {Array.from({ length: seg.max }, (_, i) => {
                 const used = (game.timeouts?.[side][si] ?? 0) > i
+                // Only the current half/OT can be edited; unused timeouts of past ones are lost.
+                const struck = si < curSeg && !used
                 return (
                   <button
                     key={i}
-                    className={`to-box${used ? ' used' : ''}`}
+                    className={`to-box${used ? ' used' : ''}${struck ? ' struck' : ''}`}
+                    disabled={si !== curSeg}
                     aria-label={`${teamName} ${seg.label} タイムアウト${i + 1}`}
                     aria-pressed={used}
                     onClick={() => void guarded(() => toggleTimeout(game.id, side, si, used))}
@@ -281,6 +307,11 @@ export default function LiveInput({ gameId }: { gameId: string }) {
                 >
                   <span className="pname">{`#${p.number} ${p.name}`.trim()}</span>
                   <small>{`PTS ${st?.pts ?? 0}`}</small>
+                  {st && (
+                    <small className="shoot-pct">
+                      {`2P ${shot(st.fg2m, st.fg2a)} · 3P ${shot(st.fg3m, st.fg3a)}`}
+                    </small>
+                  )}
                 </button>
                 <span
                   className={`foul-boxes${warn ? ' foul-warn' : ''}`}
@@ -377,6 +408,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
           {ftPending && (
             <div className="ft-banner">
               <span>{ftPending.playerId ? `FT待ち: ${playerLabel(game, ftPending.side, ftPending.playerId)}` : 'FT待ち'}</span>
+              <span className="ft-count">{`${ftPending.count}/${ftPending.max}`}</span>
               <button className="secondary" aria-label="FT待ちを解除" onClick={() => setFtPending(null)}>×</button>
             </div>
           )}
@@ -386,6 +418,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
               <button
                 key={p.type}
                 className={`playbtn ${playClass(p.type)}${ftPending && (p.type === 'FT_MADE' || p.type === 'FT_MISS') ? ' ft-pending' : ''}`}
+                disabled={!ftPending && (p.type === 'FT_MADE' || p.type === 'FT_MISS')}
                 onClick={() => play(p.type)}
               >
                 {p.label}

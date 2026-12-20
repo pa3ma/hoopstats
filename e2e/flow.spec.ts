@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { autoDialogs, addRoster, startGame, play } from './helpers'
+import { autoDialogs, addRoster, startGame, play, shootingFoul } from './helpers'
 
 const LONG_NAME = '山田太郎次郎三郎'
 const LONG_OPP = '東京都立第三高等学校バスケットボール部'
@@ -16,6 +16,7 @@ test('full flow: roster, game, reload, OT, minutes, share, offline', async ({ pa
   await play(page, 'home', '#7', '2P×', 10)
   await play(page, 'home', '#10', '3P○')
   await play(page, 'home', '#10', 'DREB', 2)
+  await shootingFoul(page, 'away', '#4')
   await play(page, 'home', '#15', 'FT○', 2)
   await play(page, 'away', '#4', '2P○', 3)
   await play(page, 'away', '#9', '3P○')
@@ -30,6 +31,7 @@ test('full flow: roster, game, reload, OT, minutes, share, offline', async ({ pa
   await page.getByRole('button', { name: 'Q2', exact: true }).click()
   await expect(page.locator('.live-period')).toHaveText('Q2')
   await play(page, 'home', '#10', '2P○', 2)
+  await shootingFoul(page, 'home', '#7')
   await play(page, 'away', '#4', 'FT○', 2)
   await expect(page.locator('.live-score')).toHaveText('29 - 11') // wait for writes before reloading
   await page.reload()

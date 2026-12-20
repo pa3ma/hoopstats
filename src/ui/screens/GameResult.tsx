@@ -27,33 +27,41 @@ function statCells(s: StatLine) {
   ]
 }
 
+/** Column indexes (in COLUMNS) that start a new stat group; they get a divider line. */
+const GROUP_START = new Set(['MIN', 'FG', 'OR', 'PF', 'EFF'].map(c => COLUMNS.indexOf(c)))
+const cellClass = (i: number) => [GROUP_START.has(i) ? 'grp' : '', COLUMNS[i] === 'PTS' ? 'pts' : ''].join(' ').trim() || undefined
+
 function TeamTable({ title, box }: { title: string; box: TeamBox }) {
+  const [hl, setHl] = useState<string | null>(null)
   const summary = (label: string, s: StatLine) => (
-    <tr key={label}>
-      <td></td><td>{label}</td>{statCells(s).map((c, i) => <td key={i}>{c}</td>)}
+    <tr key={label} className="sum">
+      <td></td><td>{label}</td>{statCells(s).map((c, i) => <td key={i} className={cellClass(i + 2)}>{c}</td>)}
     </tr>
   )
   return (
     <section className="card">
       <h2>{title}</h2>
-      <table>
-        <thead><tr>{COLUMNS.map(c => <th key={c}>{c}</th>)}</tr></thead>
+      <div className="box-wrap">
+      <table className="box-table">
+        <thead><tr>{COLUMNS.map((c, i) => <th key={c} className={cellClass(i)}>{c}</th>)}</tr></thead>
         <tbody>
           {box.players.map(({ player, stats }) => (
-            <tr key={player.id}>
+            <tr key={player.id} className={hl === player.id ? 'hl' : undefined} aria-selected={hl === player.id}
+              onClick={() => setHl(h => (h === player.id ? null : player.id))}>
               <td>{player.number}</td>
               <td>
                 {player.name}
                 {stats.dd && <span className="badge">DD</span>}
                 {stats.td && <span className="badge">TD</span>}
               </td>
-              {statCells(stats).map((c, i) => <td key={i}>{c}</td>)}
+              {statCells(stats).map((c, i) => <td key={i} className={cellClass(i + 2)}>{c}</td>)}
             </tr>
           ))}
           {summary('チーム', box.teamRow)}
           {summary('合計', box.totals)}
         </tbody>
       </table>
+      </div>
     </section>
   )
 }
@@ -110,7 +118,7 @@ export default function GameResult({ gameId }: { gameId: string }) {
     <div>
       <h1>{`${game.date} ${teamName} vs ${game.opponentName}`}</h1>
       <h2>{`${box.final.home} - ${box.final.away}`}</h2>
-      <table>
+      <table className="box-table score-table">
         <thead><tr><th></th>{labels.map(l => <th key={l}>{l}</th>)}<th>計</th></tr></thead>
         <tbody>
           <tr><td>{teamName}</td>{box.periodScores.home.map((n, i) => <td key={i}>{n}</td>)}<td>{box.final.home}</td></tr>
