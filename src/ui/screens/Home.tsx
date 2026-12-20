@@ -8,6 +8,11 @@ import { navigate } from '../../App'
 
 const TEAM_KEY = 'hoopstats.teamName'
 
+/** Home team name from localStorage; falls back to 自チーム when empty. */
+export function getTeamName(): string {
+  return (localStorage.getItem(TEAM_KEY) ?? '').trim() || '自チーム'
+}
+
 function GameRow({ game, events }: { game: Game; events: GameEvent[] }) {
   const { final } = computeBoxScore(game, events)
   return (

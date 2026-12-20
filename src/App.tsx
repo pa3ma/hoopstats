@@ -3,6 +3,8 @@ import Home from './ui/screens/Home'
 import Roster from './ui/screens/Roster'
 import GameSetup from './ui/screens/GameSetup'
 import LiveInput from './ui/screens/LiveInput'
+import GameResult from './ui/screens/GameResult'
+import Averages from './ui/screens/Averages'
 
 /** Navigate by setting the hash, e.g. navigate('/setup') -> '#/setup'. */
 export function navigate(path: string): void {
@@ -20,11 +22,6 @@ function useHash(): string {
   return hash
 }
 
-// Placeholder replaced by later tasks (live input, result, averages).
-function Placeholder() {
-  return <p>準備中</p>
-}
-
 export default function App() {
   const hash = useHash()
   const path = hash.replace(/^#/, '') || '/'
@@ -32,7 +29,8 @@ export default function App() {
   if (path === '/roster') screen = <Roster />
   else if (path === '/setup') screen = <GameSetup />
   else if (/^\/game\/[^/]+\/live$/.test(path)) screen = <LiveInput gameId={path.split('/')[2]} />
-  else if (/^\/game\/[^/]+\/result$/.test(path) || path === '/averages') screen = <Placeholder />
+  else if (/^\/game\/[^/]+\/result$/.test(path)) screen = <GameResult gameId={path.split('/')[2]} />
+  else if (path === '/averages') screen = <Averages />
   else screen = <Home />
   return <main className="app">{screen}</main>
 }

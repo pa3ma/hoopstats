@@ -153,3 +153,10 @@ export async function finishGame(gameId: string): Promise<void> {
     await db.games.update(gameId, { status: 'final' });
   });
 }
+
+export async function reopenGame(gameId: string): Promise<void> {
+  await db.transaction('rw', db.games, async () => {
+    if (!(await db.games.get(gameId))) throw new Error(NOT_FOUND);
+    await db.games.update(gameId, { status: 'live' });
+  });
+}

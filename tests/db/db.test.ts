@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   db, createDb, createGame, createTournament, addRosterPlayer, updateRosterPlayer,
   recordEvent, undoLastEvent, deleteEvent, updateEvent, setPeriod, setMinutes,
-  addAwayPlayer, finishGame, getGameEvents, newId,
+  addAwayPlayer, finishGame, reopenGame, getGameEvents, newId,
 } from '../../src/db/db';
 import type { GamePlayer } from '../../src/domain/types';
 
@@ -98,7 +98,7 @@ describe('db repository', () => {
     expect((await db.games.get(g.id))!.home[0].name).toBe('Taro');
   });
 
-  it('addAwayPlayer, finishGame, tournaments, updateEvent, deleteEvent', async () => {
+  it('addAwayPlayer, finishGame, reopenGame, tournaments, updateEvent, deleteEvent', async () => {
     const t = await createTournament('Cup');
     expect((await db.tournaments.get(t.id))?.name).toBe('Cup');
     const g = await mkGame();
@@ -121,5 +121,13 @@ describe('db repository', () => {
     await expect(setMinutes('nope', 'k', 1)).rejects.toThrow('Game not found');
     await expect(addAwayPlayer('nope', '1')).rejects.toThrow('Game not found');
     await expect(finishGame('nope')).rejects.toThrow('Game not found');
+  });
+
+  it('reopenGame sets status back to live and throws for a missing game', async () => {
+    const g = await mkGame();
+    await finishGame(g.id);
+    await reopenGame(g.id);
+    expect((await db.games.get(g.id))!.status).toBe('live');
+    await expect(reopenGame('nope')).rejects.toThrow('Game not found');
   });
 });
