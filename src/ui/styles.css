@@ -19,3 +19,37 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .check input { width: 28px; height: 28px; }
 ul.plain { list-style: none; padding: 0; margin: 0; }
 ul.plain li { display: flex; gap: 12px; align-items: center; min-height: 56px; border-bottom: 1px solid #e5e7eb; }
+
+/* ===== Live input screen ===== */
+.app:has(.live) { max-width: none; padding: 8px; }
+.live { display: flex; flex-direction: column; height: calc(100vh - 16px); gap: 8px; }
+.live-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.live-top button { min-height: 48px; padding: 4px 10px; font-size: 16px; }
+.live-period, .live-score { font-size: 24px; }
+.period-switch { display: flex; gap: 4px; }
+.period-switch button.current { background: #2563eb; border-color: #2563eb; color: #fff; }
+.live-teams { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; overflow: hidden; }
+.team-col { background: #fff; border-radius: 12px; padding: 8px; overflow: hidden; }
+.team-col h3 { margin: 0 0 6px; font-size: 16px; }
+.players { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.pbtn { display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 108px; min-height: 64px; padding: 2px 8px; font-size: 16px; line-height: 1.2;
+  background: #fff; color: #111827; border: 2px solid #9ca3af; }
+.pbtn small { font-size: 12px; color: #4b5563; }
+.pbtn.selected { background: #2563eb; border-color: #1d4ed8; color: #fff; }
+.pbtn.selected small { color: #dbeafe; }
+.pbtn.foul-warn { border-color: #dc2626; background: #fee2e2; }
+.pbtn.foul-warn.selected { background: #2563eb; }
+.live-plays { display: flex; gap: 6px; }
+.live-plays.idle .playbtn { opacity: 0.45; }
+.playbtn { flex: 1; min-width: 64px; min-height: 64px; padding: 4px; font-size: 18px; font-weight: 600; }
+.toast { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff;
+  padding: 10px 20px; border-radius: 24px; font-size: 20px; z-index: 20; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: flex;
+  align-items: center; justify-content: center; z-index: 10; }
+.modal { background: #fff; border-radius: 12px; padding: 16px; width: min(1000px, 96vw); max-height: 92vh; overflow: auto; }
+.dialog-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.minutes-row label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0; }
+.minutes-row input { width: 96px; }
+.event-list li { flex-wrap: wrap; }
+/* ===== end live input screen ===== */

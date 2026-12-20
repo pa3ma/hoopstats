@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Home from './ui/screens/Home'
 import Roster from './ui/screens/Roster'
 import GameSetup from './ui/screens/GameSetup'
+import LiveInput from './ui/screens/LiveInput'
 
 /** Navigate by setting the hash, e.g. navigate('/setup') -> '#/setup'. */
 export function navigate(path: string): void {
@@ -30,7 +31,8 @@ export default function App() {
   let screen
   if (path === '/roster') screen = <Roster />
   else if (path === '/setup') screen = <GameSetup />
-  else if (/^\/game\/[^/]+\/(live|result)$/.test(path) || path === '/averages') screen = <Placeholder />
+  else if (/^\/game\/[^/]+\/live$/.test(path)) screen = <LiveInput gameId={path.split('/')[2]} />
+  else if (/^\/game\/[^/]+\/result$/.test(path) || path === '/averages') screen = <Placeholder />
   else screen = <Home />
   return <main className="app">{screen}</main>
 }
