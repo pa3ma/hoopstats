@@ -92,5 +92,59 @@ ul.plain li { display: flex; gap: 12px; align-items: center; min-height: 56px; b
 .foul-type.foul-shooting { background: #ea580c; color: #fff; }
 .foul-type.foul-technical, .foul-type.foul-unsportsmanlike { border-color: #b91c1c; color: #b91c1c; }
 .foul-type.foul-disqualifying { border-color: #111827; color: #111827; }
+/* -- court / bench board -- */
+.live-board { flex: 1; min-height: 0; display: grid; gap: 8px;
+  grid-template-columns: 1fr 300px 1fr; grid-template-rows: 1fr auto; }
+.live-board .team-col { display: flex; flex-direction: column; gap: 6px; }
+.team-head { display: flex; justify-content: space-between; align-items: baseline; }
+.team-head h3 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-score { font-size: 32px; }
+.timeouts { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.to-seg { display: flex; gap: 3px; padding-right: 6px; border-right: 2px solid #d1d5db; }
+.to-seg:last-child { border-right: 0; }
+.to-box { min-height: 0; width: 36px; height: 36px; padding: 0; background: #fff; color: #b91c1c;
+  border: 2px solid #6b7280; font-size: 22px; font-weight: 700; }
+.to-box.used { background: #fee2e2; border-color: #b91c1c; }
+.court { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
+.court-row { display: flex; gap: 6px; align-items: stretch; flex: 1; max-height: 76px; }
+.court-row .pbtn { flex: 1; min-width: 0; align-items: flex-start; font-size: 18px; }
+.court-row .pbtn .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pbtn.sub-target { border-style: dashed; border-color: #f59e0b; }
+.foul-boxes { display: flex; gap: 2px; align-items: center; padding: 2px; border-radius: 6px; }
+.foul-boxes.foul-warn { background: #dc2626; }
+.fbox { width: 30px; height: 40px; display: flex; align-items: center; justify-content: center;
+  background: #fff; border: 2px solid #9ca3af; border-radius: 4px; font-weight: 800; font-size: 18px; }
+.fbox sub { font-size: 11px; }
+.fbox.f-personal { border-color: #ea580c; color: #9a3412; }
+.fbox.f-shooting { background: #ea580c; border-color: #ea580c; color: #fff; }
+.fbox.f-technical, .fbox.f-unsportsmanlike { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.fbox.f-disqualifying { background: #111827; border-color: #111827; color: #fff; }
+.center { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.period-table { border-collapse: collapse; background: #fff; border-radius: 8px; font-size: 16px; text-align: center; }
+.period-table td, .period-table th { padding: 1px 8px; }
+.period-table td:first-child { color: #1d4ed8; font-weight: 700; }
+.period-table td:last-child { color: #c2410c; font-weight: 700; }
+.period-table tr.current { background: #dbeafe; }
+.center .live-plays { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; min-height: 0; }
+.center .live-plays .playbtn { min-height: 48px; }
+.center .live-plays .play-foul { grid-column: span 2; }
+.sub-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #fef9c3; border: 2px dashed #f59e0b; border-radius: 10px; padding: 2px 4px 2px 12px; font-weight: 700; }
+.bench { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; background: #e5e7eb;
+  border-radius: 10px; padding: 6px; align-content: flex-start; }
+.bench.home { grid-column: 1 / 3; }
+.bench.away { grid-column: 3; }
+.bench-label { font-weight: 700; color: #374151; }
+.bbtn { min-height: 48px; padding: 2px 8px; font-size: 15px; background: #fff; color: #111827; border: 2px solid #9ca3af; }
+.bbtn.selected { background: #f59e0b; border-color: #b45309; color: #111827; }
+.bbtn.team { border-style: dashed; font-weight: 600; }
+.bbtn.team.selected { background: #2563eb; color: #fff; }
+.bench-pf { color: #c2410c; font-weight: 800; }
 /* ===== end live input screen ===== */
 .toast.error { background: #b91c1c; top: 124px; }
+.center .ft-banner, .center .sub-banner, .center .and-one { flex: none; min-height: 44px; }
+.center .live-plays { grid-auto-rows: minmax(44px, 1fr); }
+.center .live-plays .playbtn { min-height: 44px; padding: 2px; }
+.live-board > * { min-height: 0; overflow: hidden; }
+.live .toast { top: auto; bottom: 140px; }
+.live .toast.error { bottom: 196px; }

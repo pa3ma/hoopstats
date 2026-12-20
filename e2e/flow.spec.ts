@@ -104,11 +104,17 @@ test('live screen fits 1180x820 with 15 players per side', async ({ page }) => {
     expect(b.y + b.height).toBeLessThanOrEqual(820)
     expect(b.x + b.width).toBeLessThanOrEqual(1180)
   }
-  await inView(page.locator('.team-col.home').getByRole('button', { name: /^#15 / }))
-  await inView(page.locator('.team-col.away').getByRole('button', { name: /^#34/ }))
-  await inView(page.locator('.team-col.away').getByRole('button', { name: '＋背番号' }))
+  await inView(page.locator('.team-col.home').getByRole('button', { name: /^#5 / }))
+  await inView(page.locator('.bench.home').getByRole('button', { name: /^#15 / }))
+  await inView(page.locator('.bench.away').getByRole('button', { name: /^#34/ }))
+  await inView(page.locator('.bench.away').getByRole('button', { name: '＋背番号' }))
+  await inView(page.getByRole('button', { name: '相手 後半 タイムアウト3' }))
   for (const label of ['2P○', '2P×', '3P○', '3P×', 'FT○', 'FT×', 'OREB', 'DREB', 'AST', 'STL', 'BLK', 'TO', 'PF']) {
     await inView(page.getByRole('button', { name: label, exact: true }))
   }
+  // Play buttons must not slide under the bench row.
+  const benchTop = (await page.locator('.bench.home').boundingBox())!.y
+  const pfBox = (await page.getByRole('button', { name: 'PF', exact: true }).boundingBox())!
+  expect(pfBox.y + pfBox.height).toBeLessThanOrEqual(benchTop)
   await page.screenshot({ path: 'test-results/live-15.png' })
 })
