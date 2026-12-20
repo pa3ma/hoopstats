@@ -104,3 +104,44 @@ describe('fouls in live input', () => {
     await waitFor(async () => expect((await events())[0].foulType).toBe('unsportsmanlike'));
   });
 });
+
+describe('foul display', () => {
+  it('two technicals mark player warn with T badges', async () => {
+    await setup();
+    for (let i = 0; i < 2; i++) {
+      click(/#7 田中/); click('PF');
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: 'テクニカル' }));
+      await waitFor(async () => expect(await db.events.count()).toBe(i + 1));
+    }
+    const btn = await screen.findByRole('button', { name: /#7 田中/ });
+    await waitFor(() => expect(btn.className).toContain('foul-warn'));
+    expect(within(btn).getAllByText('T')).toHaveLength(2);
+  });
+
+  it('disqualifying marks warn with D badge', async () => {
+    await setup();
+    click(/#8 鈴木/); click('PF');
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: '失格' }));
+    const btn = await screen.findByRole('button', { name: /#8 鈴木/ });
+    await waitFor(() => expect(btn.className).toContain('foul-warn'));
+    expect(within(btn).getByText('D')).toBeTruthy();
+  });
+
+  it('result shows FT与 column', async () => {
+    game = await createGame({
+      tournamentId: null, date: '2026-12-20', opponentName: 'Rivals',
+      home: [{ id: 'h7', number: '7', name: '田中' }], away: [{ id: 'a4', number: '4', name: '' }],
+    });
+    await db.events.bulkAdd([
+      { id: 'f1', gameId: game.id, side: 'home', playerId: 'h7', type: 'PF', period: 1, createdAt: 1, foulType: 'shooting' },
+    ]);
+    window.location.hash = `#/game/${game.id}/result`;
+    render(<App />);
+    const table = (await screen.findAllByRole('table'))[1];
+    const headers = within(table).getAllByRole('columnheader').map(h => h.textContent);
+    const col = headers.indexOf('FT与');
+    expect(col).toBeGreaterThan(headers.indexOf('PF'));
+    const row = within(table).getAllByRole('row')[1];
+    expect(within(row).getAllByRole('cell')[col].textContent).toBe('1');
+  });
+});

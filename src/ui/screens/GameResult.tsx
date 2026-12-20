@@ -13,7 +13,7 @@ import { navigate } from '../../App'
 import { getTeamName } from './Home'
 
 const COLUMNS = ['#', '名前', 'MIN', 'PTS', 'FG', 'FG%', '3P', '3P%', 'FT', 'FT%',
-  'OR', 'DR', 'REB', 'AST', 'STL', 'BLK', 'TO', 'PF', 'EFF', 'AST/TO']
+  'OR', 'DR', 'REB', 'AST', 'STL', 'BLK', 'TO', 'PF', 'FT与', 'EFF', 'AST/TO']
 
 function statCells(s: StatLine) {
   return [
@@ -22,7 +22,7 @@ function statCells(s: StatLine) {
     fmtMadeAtt(s.fg3m, s.fg3a), fmtPct(s.fg3Pct),
     fmtMadeAtt(s.ftm, s.fta), fmtPct(s.ftPct),
     fmtNum(s.oreb), fmtNum(s.dreb), fmtNum(s.reb), fmtNum(s.ast),
-    fmtNum(s.stl), fmtNum(s.blk), fmtNum(s.to), String(s.pf),
+    fmtNum(s.stl), fmtNum(s.blk), fmtNum(s.to), String(s.pf), String(s.ftFoulsGiven),
     fmtNum(s.eff), fmtNum(s.astTo),
   ]
 }

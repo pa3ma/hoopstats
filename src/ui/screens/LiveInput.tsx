@@ -197,16 +197,25 @@ export default function LiveInput({ gameId }: { gameId: string }) {
         {players.map(p => {
           const st = lines.find(l => l.player.id === p.id)?.stats
           const pf = st?.pf ?? 0
+          const tech = st?.techFouls ?? 0
+          const unsp = st?.unsportsmanlikeFouls ?? 0
+          const disq = st?.disqualifyingFouls ?? 0
+          // Rough foul-out indicators; the app does not enforce ejection.
+          const warn = pf >= 5 || tech + unsp >= 2 || disq >= 1
+          const badges = [...Array(tech).fill('T'), ...Array(unsp).fill('U'), ...(disq ? ['D'] : [])] as string[]
           const on = selected?.side === side && selected.playerId === p.id
           return (
             <button
               key={p.id}
-              className={`pbtn${on ? ' selected' : ''}${pf >= 5 ? ' foul-warn' : ''}`}
+              className={`pbtn${on ? ' selected' : ''}${warn ? ' foul-warn' : ''}`}
               aria-pressed={on}
               onClick={() => select(side, p.id)}
             >
               <span className="pname">{`#${p.number} ${p.name}`.trim()}</span>
-              <small>{`PTS ${st?.pts ?? 0} / F ${pf}`}</small>
+              <small>
+                {`PTS ${st?.pts ?? 0} / F ${pf}`}
+                {badges.map((b, i) => <span key={i} className={`foul-badge badge-${b}`}>{b}</span>)}
+              </small>
             </button>
           )
         })}
