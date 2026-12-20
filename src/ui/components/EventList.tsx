@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, deleteEvent, updateEvent } from '../../db/db'
 import { periodLabel } from '../../domain/stats'
-import { TEAM_PLAYER_ID } from '../../domain/types'
-import type { EventType, Game, GameEvent, Side } from '../../domain/types'
+import { FOUL_TYPES, FOUL_TYPE_LABELS, TEAM_PLAYER_ID } from '../../domain/types'
+import type { EventType, FoulType, Game, GameEvent, Side } from '../../domain/types'
 
 export const PLAYS: { type: EventType; label: string }[] = [
   { type: 'FG2_MADE', label: '2P○' }, { type: 'FG2_MISS', label: '2P×' },
@@ -47,7 +47,16 @@ export default function EventList({ game, onClose }: { game: Game; onClose: () =
             <li key={e.id} data-testid="event-row">
               <span>{periodLabel(e.period)}</span>
               <span>{playerLabel(game, e.side, e.playerId)}</span>
-              <span>{playLabel(e.type)}</span>
+              <span>{playLabel(e.type)}{e.andOne ? '（カウント）' : ''}</span>
+              {e.type === 'PF' && (
+                <select
+                  aria-label="ファウルの種類を変更"
+                  value={e.foulType ?? 'personal'}
+                  onChange={ev => void updateEvent(e.id, { foulType: ev.target.value as FoulType })}
+                >
+                  {FOUL_TYPES.map(t => <option key={t} value={t}>{FOUL_TYPE_LABELS[t]}</option>)}
+                </select>
+              )}
               <select
                 aria-label="ピリオドを変更"
                 value={e.period}
