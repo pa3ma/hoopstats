@@ -1,0 +1,114 @@
+import { useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../../db/db'
+import { exportAll, importAll, backupFileName, BackupFormatError } from '../../db/backup'
+import { computeBoxScore } from '../../domain/stats'
+import type { Game, GameEvent } from '../../domain/types'
+import { navigate } from '../../App'
+
+const TEAM_KEY = 'hoopstats.teamName'
+
+function GameRow({ game, events }: { game: Game; events: GameEvent[] }) {
+  const { final } = computeBoxScore(game, events)
+  return (
+    <button
+      className="game-row"
+      onClick={() => navigate(`/game/${game.id}/${game.status === 'live' ? 'live' : 'result'}`)}
+    >
+      <span>{game.date}</span>
+      <span>{`vs ${game.opponentName}`}</span>
+      <span>{`${final.home} - ${final.away}`}</span>
+      {game.status === 'live' && <span className="badge">進行中</span>}
+    </button>
+  )
+}
+
+async function saveBackup() {
+  const data = await exportAll()
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = backupFileName(new Date())
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+async function loadBackup(file: File) {
+  if (!confirm('現在のデータはすべて置き換えられます。よろしいですか？')) return
+  try {
+    const { games } = await importAll(await file.text())
+    alert(`${games}試合を読み込みました`)
+  } catch (e) {
+    alert(e instanceof BackupFormatError ? e.message : 'バックアップの読み込みに失敗しました')
+  }
+}
+
+export default function Home() {
+  const [teamName, setTeamName] = useState(() => localStorage.getItem(TEAM_KEY) ?? '')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const tournaments = useLiveQuery(() => db.tournaments.toArray(), [])
+  const games = useLiveQuery(() => db.games.toArray(), [])
+  const events = useLiveQuery(() => db.events.toArray(), [])
+
+  const onTeamName = (v: string) => {
+    setTeamName(v)
+    localStorage.setItem(TEAM_KEY, v)
+  }
+
+  const groups: { key: string; title: string; games: Game[] }[] = []
+  if (tournaments && games) {
+    const sorted = [...tournaments].sort((a, b) => b.createdAt - a.createdAt)
+    const byDate = (a: Game, b: Game) => b.createdAt - a.createdAt
+    for (const t of sorted) {
+      groups.push({ key: t.id, title: t.name, games: games.filter(g => g.tournamentId === t.id).sort(byDate) })
+    }
+    groups.push({ key: 'none', title: '大会なし', games: games.filter(g => g.tournamentId === null).sort(byDate) })
+  }
+
+  const eventsByGame = new Map<string, GameEvent[]>()
+  for (const e of events ?? []) {
+    const list = eventsByGame.get(e.gameId)
+    if (list) list.push(e)
+    else eventsByGame.set(e.gameId, [e])
+  }
+
+  return (
+    <div>
+      <h1>{teamName.trim() || '自チーム'}</h1>
+      <div className="row">
+        <label>
+          自チーム名{' '}
+          <input type="text" value={teamName} placeholder="自チーム" onChange={e => onTeamName(e.target.value)} />
+        </label>
+      </div>
+      <div className="nav">
+        <button onClick={() => navigate('/setup')}>新しい試合</button>
+        <button onClick={() => navigate('/roster')}>名簿</button>
+        <button onClick={() => navigate('/averages')}>大会別平均</button>
+        <button className="secondary" onClick={() => void saveBackup()}>バックアップを保存</button>
+        <button className="secondary" onClick={() => fileRef.current?.click()}>バックアップを読み込む</button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          aria-label="バックアップファイル"
+          hidden
+          onChange={e => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f) void loadBackup(f)
+          }}
+        />
+      </div>
+      {groups.filter(g => g.games.length > 0).map(g => (
+        <section key={g.key} className="card">
+          <h2>{g.title}</h2>
+          {g.games.map(game => <GameRow key={game.id} game={game} events={eventsByGame.get(game.id) ?? []} />)}
+        </section>
+      ))}
+    </div>
+  )
+}
