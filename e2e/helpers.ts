@@ -35,5 +35,7 @@ export async function play(page: Page, side: 'home' | 'away', label: string, typ
   for (let i = 0; i < n; i++) {
     await page.locator(`.team-col.${side}`).getByRole('button', { name: new RegExp(`^${label}( |$)`) }).click()
     await page.getByRole('button', { name: type, exact: true }).click()
+    // PF opens the foul-type panel; closing it records a personal foul.
+    if (type === 'PF') await page.getByRole('button', { name: '閉じる（パーソナル）' }).click()
   }
 }

@@ -89,6 +89,11 @@ test('live screen fits 1180x820 with 15 players per side', async ({ page }) => {
   await addRoster(page, home)
   await startGame(page, '相手', Array.from({ length: 15 }, (_, i) => String(20 + i)))
 
+  // Show the and-one / FT-pending banner so the fit check covers it.
+  await play(page, 'home', '#1', '2P○')
+  await page.getByRole('button', { name: '＋1（カウント）' }).click()
+  await expect(page.getByText('FT待ち: #1 選手1')).toBeVisible()
+
   const h = await page.evaluate(() => document.scrollingElement!.scrollHeight)
   expect(h).toBeLessThanOrEqual(820)
   const inView = async (loc: ReturnType<typeof page.locator>) => {

@@ -3,6 +3,23 @@ import type {
 } from './types';
 
 type Counts = Record<EventType, number>;
+interface FoulCounts { tech: number; unsp: number; disq: number; ftGiven: number }
+
+function emptyFouls(): FoulCounts {
+  return { tech: 0, unsp: 0, disq: 0, ftGiven: 0 };
+}
+
+function addFouls(a: FoulCounts, b: FoulCounts): FoulCounts {
+  return { tech: a.tech + b.tech, unsp: a.unsp + b.unsp, disq: a.disq + b.disq, ftGiven: a.ftGiven + b.ftGiven };
+}
+
+function countFoul(f: FoulCounts, e: GameEvent, linked: Set<string>): void {
+  if (e.type !== 'PF') return;
+  if (e.foulType === 'technical') f.tech++;
+  else if (e.foulType === 'unsportsmanlike') f.unsp++;
+  else if (e.foulType === 'disqualifying') f.disq++;
+  if (e.foulType === 'shooting' || linked.has(e.id)) f.ftGiven++;
+}
 
 const EVENT_TYPES: EventType[] = [
   'FG2_MADE', 'FG2_MISS', 'FG3_MADE', 'FG3_MISS', 'FT_MADE', 'FT_MISS',
@@ -34,7 +51,7 @@ function ratio(made: number, att: number | null): number | null {
  * Builds one stat line from raw counts. `recorded` says which event types the
  * side recorded at all; unrecorded categories become null instead of 0.
  */
-function buildLine(c: Counts, recorded: Set<EventType>, min: number | null): StatLine {
+function buildLine(c: Counts, f: FoulCounts, recorded: Set<EventType>, min: number | null): StatLine {
   const rec = (t: EventType): number | null => (recorded.has(t) ? c[t] : null);
 
   const fg2m = c.FG2_MADE;
@@ -71,6 +88,7 @@ function buildLine(c: Counts, recorded: Set<EventType>, min: number | null): Sta
     oreb, dreb, reb, ast, stl, blk, to, pf, pts, min,
     fgPct: ratio(fgm, fga), fg3Pct: ratio(fg3m, fg3a), ftPct: ratio(ftm, fta),
     eff, astTo, dd: big >= 2, td: big >= 3,
+    techFouls: f.tech, unsportsmanlikeFouls: f.unsp, disqualifyingFouls: f.disq, ftFoulsGiven: f.ftGiven,
   };
 }
 
@@ -82,31 +100,43 @@ function buildTeam(game: Game, side: Side, events: GameEvent[]): TeamBox {
   // Home is always considered fully recorded; away only for types that appear at all.
   const recorded = new Set<EventType>(side === 'home' ? EVENT_TYPES : sideEvents.map((e) => e.type));
 
+  // Fouls that some free throw (of either side) is linked to.
+  const linked = new Set(events.map((e) => e.linkedFoulId).filter((id): id is string => !!id));
+
   const byPlayer = new Map<string, Counts>();
+  const foulsByPlayer = new Map<string, FoulCounts>();
   const teamCounts = emptyCounts();
+  const teamFouls = emptyFouls();
   for (const e of sideEvents) {
     if (rosterIds.has(e.playerId)) {
       let c = byPlayer.get(e.playerId);
       if (!c) byPlayer.set(e.playerId, (c = emptyCounts()));
       c[e.type]++;
+      let f = foulsByPlayer.get(e.playerId);
+      if (!f) foulsByPlayer.set(e.playerId, (f = emptyFouls()));
+      countFoul(f, e, linked);
     } else {
       // TEAM events and unknown players (defensive) both go to the team row.
       teamCounts[e.type]++;
+      countFoul(teamFouls, e, linked);
     }
   }
 
   let total = teamCounts;
+  let totalFouls = teamFouls;
   const players: PlayerLine[] = roster.map((player) => {
     const c = byPlayer.get(player.id) ?? emptyCounts();
+    const f = foulsByPlayer.get(player.id) ?? emptyFouls();
     total = addCounts(total, c);
+    totalFouls = addFouls(totalFouls, f);
     const min = game.minutes[`${side}:${player.id}`] ?? null;
-    return { player, stats: buildLine(c, recorded, min) };
+    return { player, stats: buildLine(c, f, recorded, min) };
   });
 
   return {
     players,
-    teamRow: buildLine(teamCounts, recorded, null),
-    totals: buildLine(total, recorded, null),
+    teamRow: buildLine(teamCounts, teamFouls, recorded, null),
+    totals: buildLine(total, totalFouls, recorded, null),
   };
 }
 

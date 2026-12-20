@@ -1,5 +1,6 @@
 import { db } from './db';
-import type { EventType, Game, GameEvent, RosterPlayer, Tournament } from '../domain/types';
+import { FOUL_TYPES } from '../domain/types';
+import type { EventType, FoulType, Game, GameEvent, RosterPlayer, Tournament } from '../domain/types';
 
 export interface BackupFile {
   app: 'hoopstats'; version: 1; exportedAt: string;
@@ -74,6 +75,11 @@ function parseBackup(json: string): BackupFile {
   }
   for (const e of events) {
     if (typeof e.gameId !== 'string' || !EVENT_TYPES.includes(e.type as EventType)) throw new BackupFormatError();
+    if (e.foulType !== undefined && !FOUL_TYPES.includes(e.foulType as FoulType)) throw new BackupFormatError();
+    if (e.andOne !== undefined && typeof e.andOne !== 'boolean') throw new BackupFormatError();
+    for (const k of ['fouledPlayerId', 'linkedFoulId'] as const) {
+      if (e[k] !== undefined && typeof e[k] !== 'string') throw new BackupFormatError();
+    }
   }
   return {
     app: 'hoopstats', version: 1,
