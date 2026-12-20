@@ -11,6 +11,7 @@ export function fmtPct(v: number | null): string {
   return v === null ? DASH : (v * 100).toFixed(1);
 }
 
+/** Made-attempts like '3-7'; attempts unknown (null) -> just the made count. */
 export function fmtMadeAtt(m: number, a: number | null): string {
-  return `${m}-${a === null ? DASH : a}`;
+  return a === null ? String(m) : `${m}-${a}`;
 }

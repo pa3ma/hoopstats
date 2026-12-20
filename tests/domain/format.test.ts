@@ -17,6 +17,6 @@ describe('format', () => {
   });
   it('fmtMadeAtt', () => {
     expect(fmtMadeAtt(3, 7)).toBe('3-7');
-    expect(fmtMadeAtt(3, null)).toBe('3-\u2212');
+    expect(fmtMadeAtt(3, null)).toBe('3');
   });
 });

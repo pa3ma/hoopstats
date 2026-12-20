@@ -1,22 +1,30 @@
 import { IMAGE_COLUMNS, type ImageLayout } from './layout';
 
-const WIDTH = 1200;
+// Canvas is wider than 1200 so that 28px body text fits without squeezing.
+const WIDTH = 1320;
 const PAD = 24;
 const FONT = "-apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif";
-const BODY_PX = 26;
+const BODY_PX = 28;
 const ROW_H = 44;
 const TITLE_PX = 40;
 const SCORE_PX = 56;
 const HEADER_H = 150;
 // Column widths (px) matching IMAGE_COLUMNS; sums to WIDTH - 2 * PAD.
 // Name column fits 8 full-width Japanese characters; FG/3P/FT fit '10-20'.
-const COL_W = [48, 244, 54, 64, 88, 88, 88, 46, 46, 56, 56, 56, 56, 46, 46, 70];
+const COL_W = [46, 236, 76, 74, 90, 90, 90, 54, 54, 72, 72, 70, 70, 54, 48, 76];
 const NAME_COL = 1;
 
 function computeHeight(layout: ImageLayout): number {
   const periodH = (layout.periodRows.length + 1) * ROW_H + PAD;
   const secH = layout.sections.reduce((n, s) => n + ROW_H * 2 + s.rows.length * ROW_H + PAD, 0);
   return PAD + HEADER_H + periodH + secH + PAD;
+}
+
+/** Shorten text with an ellipsis until it fits maxW (no glyph squeezing). */
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string {
+  const chars = Array.from(text);
+  while (chars.length > 1 && ctx.measureText(chars.join('')).width > maxW) chars.pop();
+  return chars.length === Array.from(text).length ? text : chars.slice(0, -1).join('') + '…';
 }
 
 function drawRow(
@@ -31,7 +39,8 @@ function drawRow(
   ctx.fillStyle = '#111';
   ctx.textBaseline = 'middle';
   let x = PAD;
-  cells.forEach((text, i) => {
+  cells.forEach((rawText, i) => {
+    const text = fitText(ctx, rawText, widths[i] - 12);
     const left = opts.leftCols.includes(i);
     ctx.textAlign = left ? 'left' : 'right';
     ctx.fillText(text, left ? x + 6 : x + widths[i] - 6, y + ROW_H / 2, widths[i] - 12);
@@ -69,7 +78,7 @@ export async function renderLayoutToPng(layout: ImageLayout): Promise<Blob> {
 
   // Period score table: first column wide, then equal columns.
   const n = layout.periodHeader.length;
-  const firstW = 320;
+  const firstW = 480;
   const otherW = Math.floor((WIDTH - 2 * PAD - firstW) / (n - 1));
   const pw = [firstW, ...Array<number>(n - 1).fill(otherW)];
   drawRow(ctx, layout.periodHeader, pw, y, { bold: true, fill: '#e5e7eb', leftCols: [0] });

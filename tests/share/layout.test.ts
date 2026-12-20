@@ -29,7 +29,7 @@ describe('layout', () => {
     expect(row[0]).toBe('7');
     expect(row[1]).toBe('');
     expect(row[IMAGE_COLUMNS.indexOf('REB')]).toBe('\u2212');
-    expect(row[IMAGE_COLUMNS.indexOf('FG')]).toBe('1-\u2212');
+    expect(row[IMAGE_COLUMNS.indexOf('FG')]).toBe('1');
     expect(layout.header).toEqual({ date: '2026-12-20', homeName: '自チーム', awayName: '相手FC', score: '0 - 2' });
   });
 
