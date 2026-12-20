@@ -60,6 +60,41 @@ describe('GameResult', () => {
     expect(await screen.findByText('画像を保存しました')).toBeTruthy();
   });
 
+  it('shows not-found message with a home link for an unknown game', async () => {
+    window.location.hash = '#/game/nope/result';
+    render(<App />);
+    expect(await screen.findByText('この試合は見つかりません')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ホーム' })).toBeTruthy();
+  });
+
+  it('sanitizes the opponent name in share file names', async () => {
+    game = await createGame({
+      tournamentId: null, date: '2026-12-20', opponentName: 'A/B  C:D*?',
+      home: [{ id: 'h7', number: '7', name: '田中' }], away: [],
+    });
+    window.location.hash = `#/game/${game.id}/result`;
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: '画像で共有' }));
+    await waitFor(() => expect(shareImages).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(shareImages).mock.calls[0][0][0].name).toBe('hoopstats-20261220-A_B_C_D_-1.png');
+  });
+
+  it('moving an event to another period updates period scores', async () => {
+    game = await mkGame();
+    await recordEvent(game.id, 'home', 'h7', 'FG2_MADE');
+    window.location.hash = `#/game/${game.id}/result`;
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'プレーを修正' }));
+    const row = await screen.findByTestId('event-row');
+    // Filter defaults to the current period (Q1); move the event to Q3.
+    fireEvent.change(within(row).getByLabelText('ピリオドを変更'), { target: { value: '3' } });
+    await waitFor(async () => expect((await db.events.toArray())[0].period).toBe(3));
+    const scores = screen.getAllByRole('table')[0];
+    const homeRow = within(scores).getByText('自チーム').closest('tr')!;
+    await waitFor(() =>
+      expect(within(homeRow).getAllByRole('cell').map(c => c.textContent)).toEqual(['自チーム', '0', '0', '2', '0', '2']));
+  });
+
   it('reopen sets game live and navigates to live input', async () => {
     await openResult();
     fireEvent.click(screen.getByRole('button', { name: '入力に戻す' }));

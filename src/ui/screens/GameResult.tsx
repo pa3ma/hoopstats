@@ -58,14 +58,27 @@ function TeamTable({ title, box }: { title: string; box: TeamBox }) {
   )
 }
 
+/** Make an opponent name safe for use in a file name. */
+export function safeName(name: string): string {
+  return name.replace(/[/\\:*?"<>|\s]+/g, '_')
+}
+
 export default function GameResult({ gameId }: { gameId: string }) {
-  const game = useLiveQuery(() => db.games.get(gameId), [gameId])
+  const game = useLiveQuery(async () => (await db.games.get(gameId)) ?? null, [gameId])
   const events = useLiveQuery(() => db.events.where('gameId').equals(gameId).toArray(), [gameId])
   const [dialog, setDialog] = useState<'minutes' | 'events' | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
-  if (!game || !events) return <p>読み込み中…</p>
+  if (game === undefined || events === undefined) return <p>読み込み中…</p>
+  if (game === null) {
+    return (
+      <div>
+        <p>この試合は見つかりません</p>
+        <a href="#/">ホーム</a>
+      </div>
+    )
+  }
   const teamName = getTeamName()
   const box = computeBoxScore(game, events)
   const labels = Array.from({ length: game.periodCount }, (_, i) => periodLabel(i + 1))
@@ -78,7 +91,7 @@ export default function GameResult({ gameId }: { gameId: string }) {
       const files: File[] = []
       for (let i = 0; i < layouts.length; i++) {
         const blob = await renderLayoutToPng(layouts[i])
-        files.push(new File([blob], `hoopstats-${g.date.replace(/-/g, '')}-${g.opponentName}-${i + 1}.png`, { type: 'image/png' }))
+        files.push(new File([blob], `hoopstats-${g.date.replace(/-/g, '')}-${safeName(g.opponentName)}-${i + 1}.png`, { type: 'image/png' }))
       }
       if ((await shareImages(files)) === 'downloaded') setMessage('画像を保存しました')
     } catch {

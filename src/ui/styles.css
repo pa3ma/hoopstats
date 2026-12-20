@@ -53,3 +53,4 @@ ul.plain li { display: flex; gap: 12px; align-items: center; min-height: 56px; b
 .minutes-row input { width: 96px; }
 .event-list li { flex-wrap: wrap; }
 /* ===== end live input screen ===== */
+.toast.error { background: #b91c1c; top: 124px; }

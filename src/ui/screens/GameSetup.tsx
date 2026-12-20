@@ -32,7 +32,7 @@ export default function GameSetup() {
     .sort((a, b) => Number(a.number) - Number(b.number) || a.number.localeCompare(b.number))
   const selected = players.filter(p => !unchecked.has(p.id))
   const needsTournamentName = tournamentSel === NEW_TOURNAMENT
-  const canStart = !starting && opponent.trim() !== '' && selected.length >= 1
+  const canStart = !starting && date !== '' && opponent.trim() !== '' && selected.length >= 1
     && (!needsTournamentName || newTournament.trim() !== '')
 
   const addAway = () => {
@@ -50,15 +50,21 @@ export default function GameSetup() {
 
   const start = async () => {
     setStarting(true)
-    let tournamentId: string | null = null
-    if (needsTournamentName) tournamentId = (await createTournament(newTournament.trim())).id
-    else if (tournamentSel) tournamentId = tournamentSel
-    const game = await createGame({
-      tournamentId, date, opponentName: opponent.trim(),
-      home: selected.map(p => ({ id: p.id, number: p.number, name: p.name })),
-      away,
-    })
-    navigate(`/game/${game.id}/live`)
+    try {
+      let tournamentId: string | null = null
+      if (needsTournamentName) tournamentId = (await createTournament(newTournament.trim())).id
+      else if (tournamentSel) tournamentId = tournamentSel
+      const game = await createGame({
+        tournamentId, date, opponentName: opponent.trim(),
+        home: selected.map(p => ({ id: p.id, number: p.number, name: p.name })),
+        away,
+      })
+      navigate(`/game/${game.id}/live`)
+    } catch {
+      alert('試合を開始できませんでした')
+    } finally {
+      setStarting(false)
+    }
   }
 
   return (

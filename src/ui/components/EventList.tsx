@@ -49,6 +49,15 @@ export default function EventList({ game, onClose }: { game: Game; onClose: () =
               <span>{playerLabel(game, e.side, e.playerId)}</span>
               <span>{playLabel(e.type)}</span>
               <select
+                aria-label="ピリオドを変更"
+                value={e.period}
+                onChange={ev => void updateEvent(e.id, { period: Number(ev.target.value) })}
+              >
+                {Array.from({ length: game.periodCount }, (_, i) => i + 1).map(p => (
+                  <option key={p} value={p}>{periodLabel(p)}</option>
+                ))}
+              </select>
+              <select
                 aria-label="プレーを変更"
                 value={e.type}
                 onChange={ev => updateEvent(e.id, { type: ev.target.value as EventType })}

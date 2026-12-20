@@ -25,6 +25,7 @@ async function snapshot() {
 }
 
 beforeEach(async () => {
+  localStorage.clear();
   await db.delete();
   await db.open();
 });
@@ -99,5 +100,25 @@ describe('backup', () => {
 
   it('backupFileName uses zero-padded local time', () => {
     expect(backupFileName(new Date(2026, 0, 5, 3, 7))).toBe('hoopstats-backup-20260105-0307.json');
+  });
+
+  it('team name round trips through localStorage', async () => {
+    await seed();
+    localStorage.setItem('hoopstats.teamName', 'Tigers');
+    const file = await exportAll();
+    expect(file.teamName).toBe('Tigers');
+    localStorage.clear();
+    await importAll(JSON.stringify(file));
+    expect(localStorage.getItem('hoopstats.teamName')).toBe('Tigers');
+  });
+
+  it('import without teamName keeps the current one; non-string is rejected', async () => {
+    await seed();
+    const file = await exportAll();
+    localStorage.setItem('hoopstats.teamName', 'Keep');
+    const { teamName: _t, ...old } = file;
+    await importAll(JSON.stringify(old));
+    expect(localStorage.getItem('hoopstats.teamName')).toBe('Keep');
+    await expect(importAll(JSON.stringify({ ...file, teamName: 5 }))).rejects.toBeInstanceOf(BackupFormatError);
   });
 });

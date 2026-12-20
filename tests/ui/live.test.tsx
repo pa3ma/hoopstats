@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
-import { db, createGame } from '../../src/db/db';
+import * as dbmod from '../../src/db/db';
+import { db, createGame, addRosterPlayer, recordEvent, setPeriod } from '../../src/db/db';
 import type { Game } from '../../src/domain/types';
 
 let game: Game;
@@ -54,6 +55,7 @@ describe('LiveInput', () => {
   });
 
   it('period switch to OT adds period', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await setup();
     fireEvent.click(screen.getByRole('button', { name: 'Q4' }));
     fireEvent.click(screen.getByRole('button', { name: 'OT追加' }));
@@ -103,5 +105,79 @@ describe('LiveInput', () => {
     fireEvent.click(screen.getByRole('button', { name: '試合終了' }));
     await waitFor(() => expect(window.location.hash).toBe(`#/game/${game.id}/result`));
     expect((await db.games.get(game.id))!.status).toBe('final');
+  });
+
+  it('OT add does nothing when confirm is cancelled', async () => {
+    const c = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await setup();
+    fireEvent.click(screen.getByRole('button', { name: 'OT追加' }));
+    expect(c).toHaveBeenCalledWith('OT1を追加しますか？');
+    await new Promise(r => setTimeout(r, 50));
+    expect((await db.games.get(game.id))!.periodCount).toBe(4);
+  });
+
+  it('OT取消 appears only for an empty last OT and removes it', async () => {
+    await setup();
+    expect(screen.queryByRole('button', { name: 'OT取消' })).toBeNull();
+    await setPeriod(game.id, 5);
+    fireEvent.click(await screen.findByRole('button', { name: 'OT取消' }));
+    await waitFor(async () => expect((await db.games.get(game.id))!.periodCount).toBe(4));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'OT取消' })).toBeNull());
+    await setPeriod(game.id, 5);
+    await recordEvent(game.id, 'home', 'h7', 'PF');
+    await screen.findByRole('button', { name: 'OT1' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'OT取消' })).toBeNull());
+  });
+
+  it('shows an error banner when recording fails', async () => {
+    await setup();
+    vi.spyOn(dbmod, 'recordEvent').mockRejectedValue(new Error('boom'));
+    fireEvent.click(screen.getByRole('button', { name: /#7 田中/ }));
+    fireEvent.click(screen.getByRole('button', { name: '2P○' }));
+    expect(await screen.findByText('記録できませんでした。もう一度押してください')).toBeTruthy();
+    expect(await db.events.count()).toBe(0);
+  });
+
+  it('shows a generic error banner when period change fails', async () => {
+    await setup();
+    vi.spyOn(dbmod, 'setPeriod').mockRejectedValue(new Error('boom'));
+    fireEvent.click(screen.getByRole('button', { name: 'Q2' }));
+    expect(await screen.findByText('操作に失敗しました')).toBeTruthy();
+  });
+
+  it('undo shows a toast naming the removed play', async () => {
+    await setup();
+    fireEvent.click(screen.getByRole('button', { name: /#7 田中/ }));
+    fireEvent.click(screen.getByRole('button', { name: '3P○' }));
+    await screen.findByText('3 - 0');
+    fireEvent.click(screen.getByRole('button', { name: '取り消し' }));
+    expect(await screen.findByText('取り消し: #7 田中 3P○')).toBeTruthy();
+  });
+
+  it('＋選手 adds an unused roster player to the home team', async () => {
+    const extra = await addRosterPlayer('佐藤', '9');
+    await addRosterPlayer('山田', '10').then(p => db.roster.update(p.id, { archived: true }));
+    await setup();
+    await db.roster.put({ id: 'h7', number: '7', name: '田中', archived: false });
+    fireEvent.click(screen.getByRole('button', { name: '＋選手' }));
+    const dlg = await screen.findByRole('dialog', { name: '選手を追加' });
+    expect(within(dlg).queryByText('#10 山田')).toBeNull();
+    expect(within(dlg).queryByText('#7 田中')).toBeNull();
+    fireEvent.click(await within(dlg).findByRole('button', { name: '#9 佐藤' }));
+    await waitFor(async () =>
+      expect((await db.games.get(game.id))!.home).toContainEqual({ id: extra.id, number: '9', name: '佐藤' }));
+    expect(await screen.findByRole('button', { name: /#9 佐藤/ })).toBeTruthy();
+  });
+
+  it('event list can move an event to another period', async () => {
+    await setup();
+    await setPeriod(game.id, 2);
+    fireEvent.click(await screen.findByRole('button', { name: /#7 田中/ }));
+    fireEvent.click(screen.getByRole('button', { name: '2P○' }));
+    await screen.findByText('2 - 0');
+    fireEvent.click(screen.getByRole('button', { name: 'プレー一覧' }));
+    const row = await screen.findByTestId('event-row');
+    fireEvent.change(within(row).getByLabelText('ピリオドを変更'), { target: { value: '3' } });
+    await waitFor(async () => expect((await db.events.toArray())[0].period).toBe(3));
   });
 });

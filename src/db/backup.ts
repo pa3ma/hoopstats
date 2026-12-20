@@ -4,7 +4,10 @@ import type { EventType, Game, GameEvent, RosterPlayer, Tournament } from '../do
 export interface BackupFile {
   app: 'hoopstats'; version: 1; exportedAt: string;
   roster: RosterPlayer[]; tournaments: Tournament[]; games: Game[]; events: GameEvent[];
+  teamName?: string;
 }
+
+const TEAM_KEY = 'hoopstats.teamName';
 
 export class BackupFormatError extends Error {
   constructor(message = 'バックアップファイルの形式が正しくありません') {
@@ -27,6 +30,7 @@ export async function exportAll(): Promise<BackupFile> {
     tournaments: await db.tournaments.toArray(),
     games: await db.games.toArray(),
     events: await db.events.toArray(),
+    teamName: localStorage.getItem(TEAM_KEY) ?? '',
   }));
 }
 
@@ -64,6 +68,7 @@ function parseBackup(json: string): BackupFile {
   const tournaments = records(data.tournaments);
   const games = records(data.games);
   const events = records(data.events);
+  if (data.teamName !== undefined && typeof data.teamName !== 'string') throw new BackupFormatError();
   for (const g of games) {
     if (!Array.isArray(g.home) || !Array.isArray(g.away) || !isObject(g.minutes)) throw new BackupFormatError();
   }
@@ -77,6 +82,7 @@ function parseBackup(json: string): BackupFile {
     tournaments: tournaments as unknown as Tournament[],
     games: games as unknown as Game[],
     events: events as unknown as GameEvent[],
+    ...(typeof data.teamName === 'string' ? { teamName: data.teamName } : {}),
   };
 }
 
@@ -90,5 +96,6 @@ export async function importAll(json: string): Promise<{ games: number }> {
     await db.games.bulkAdd(b.games);
     await db.events.bulkAdd(b.events);
   });
+  if (b.teamName !== undefined) localStorage.setItem(TEAM_KEY, b.teamName);
   return { games: b.games.length };
 }

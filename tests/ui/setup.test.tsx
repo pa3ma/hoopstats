@@ -121,4 +121,16 @@ describe('Home', () => {
     fireEvent.change(input, { target: { value: 'Tigers' } });
     expect(localStorage.getItem('hoopstats.teamName')).toBe('Tigers');
   });
+
+  it('start button is disabled while the date is empty', async () => {
+    await addRosterPlayer('Taro', '4');
+    window.location.hash = '#/setup';
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText('相手チーム名'), { target: { value: 'Rivals' } });
+    await screen.findByLabelText(/Taro/);
+    const btn = screen.getByRole('button', { name: '試合開始' }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText('日付'), { target: { value: '' } });
+    expect(btn.disabled).toBe(true);
+  });
 });

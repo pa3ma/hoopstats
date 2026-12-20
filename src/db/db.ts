@@ -104,6 +104,15 @@ export async function deleteEvent(id: string): Promise<void> {
 export async function updateEvent(
   id: string, patch: Partial<Pick<GameEvent, 'side' | 'playerId' | 'type' | 'period'>>,
 ): Promise<void> {
+  if (patch.period !== undefined) {
+    const ev = await db.events.get(id);
+    if (!ev) return;
+    const game = await db.games.get(ev.gameId);
+    if (!game) throw new Error(NOT_FOUND);
+    if (!Number.isInteger(patch.period) || patch.period < 1 || patch.period > game.periodCount) {
+      throw new RangeError(`period must be an integer between 1 and ${game.periodCount}`);
+    }
+  }
   await db.events.update(id, patch);
 }
 
@@ -116,6 +125,32 @@ export async function setPeriod(gameId: string, period: number): Promise<void> {
       currentPeriod: period,
       periodCount: Math.max(game.periodCount, period),
     });
+  });
+}
+
+/** Remove the last overtime period; only when it has no recorded events. */
+export async function removeLastPeriod(gameId: string): Promise<void> {
+  await db.transaction('rw', db.games, db.events, async () => {
+    const game = await db.games.get(gameId);
+    if (!game) throw new Error(NOT_FOUND);
+    if (game.periodCount <= 4) throw new RangeError('regulation periods cannot be removed');
+    const used = await db.events.where('gameId').equals(gameId)
+      .filter(e => e.period === game.periodCount).count();
+    if (used > 0) throw new Error('この延長にはプレーが記録されています');
+    const periodCount = game.periodCount - 1;
+    await db.games.update(gameId, {
+      periodCount,
+      currentPeriod: Math.min(game.currentPeriod, periodCount),
+    });
+  });
+}
+
+export async function addHomePlayer(gameId: string, player: GamePlayer): Promise<void> {
+  await db.transaction('rw', db.games, async () => {
+    const game = await db.games.get(gameId);
+    if (!game) throw new Error(NOT_FOUND);
+    if (game.home.some(p => p.id === player.id)) return;
+    await db.games.update(gameId, { home: [...game.home, { ...player }] });
   });
 }
 

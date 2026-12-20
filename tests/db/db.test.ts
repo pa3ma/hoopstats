@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   db, createDb, createGame, createTournament, addRosterPlayer, updateRosterPlayer,
   recordEvent, undoLastEvent, deleteEvent, updateEvent, setPeriod, setMinutes,
-  addAwayPlayer, finishGame, reopenGame, getGameEvents, newId,
+  addAwayPlayer, addHomePlayer, removeLastPeriod, finishGame, reopenGame, getGameEvents, newId,
 } from '../../src/db/db';
 import type { GamePlayer } from '../../src/domain/types';
 
@@ -98,7 +98,7 @@ describe('db repository', () => {
     expect((await db.games.get(g.id))!.home[0].name).toBe('Taro');
   });
 
-  it('addAwayPlayer, finishGame, reopenGame, tournaments, updateEvent, deleteEvent', async () => {
+  it('addAwayPlayer, addHomePlayer, removeLastPeriod, finishGame, reopenGame, tournaments, updateEvent, deleteEvent', async () => {
     const t = await createTournament('Cup');
     expect((await db.tournaments.get(t.id))?.name).toBe('Cup');
     const g = await mkGame();
@@ -129,5 +129,56 @@ describe('db repository', () => {
     await reopenGame(g.id);
     expect((await db.games.get(g.id))!.status).toBe('live');
     await expect(reopenGame('nope')).rejects.toThrow('Game not found');
+  });
+
+  it('updateEvent validates period against periodCount', async () => {
+    const g = await mkGame();
+    const e = await recordEvent(g.id, 'home', 'h1', 'PF');
+    await expect(updateEvent(e.id, { period: 5 })).rejects.toThrow(RangeError);
+    await expect(updateEvent(e.id, { period: 0 })).rejects.toThrow(RangeError);
+    await expect(updateEvent(e.id, { period: 2.5 })).rejects.toThrow(RangeError);
+    await updateEvent(e.id, { period: 3 });
+    expect((await db.events.get(e.id))!.period).toBe(3);
+    await setPeriod(g.id, 5);
+    await updateEvent(e.id, { period: 5 });
+    expect((await db.events.get(e.id))!.period).toBe(5);
+  });
+
+  it('removeLastPeriod removes an empty OT and clamps currentPeriod', async () => {
+    const g = await mkGame();
+    await setPeriod(g.id, 5);
+    await removeLastPeriod(g.id);
+    const got = (await db.games.get(g.id))!;
+    expect(got.periodCount).toBe(4);
+    expect(got.currentPeriod).toBe(4);
+  });
+
+  it('removeLastPeriod keeps currentPeriod when already lower', async () => {
+    const g = await mkGame();
+    await setPeriod(g.id, 6);
+    await setPeriod(g.id, 2);
+    await removeLastPeriod(g.id);
+    const got = (await db.games.get(g.id))!;
+    expect(got.periodCount).toBe(5);
+    expect(got.currentPeriod).toBe(2);
+  });
+
+  it('removeLastPeriod refuses when the OT has events or at 4 periods', async () => {
+    const g = await mkGame();
+    await expect(removeLastPeriod(g.id)).rejects.toThrow(RangeError);
+    await setPeriod(g.id, 5);
+    await recordEvent(g.id, 'home', 'h1', 'PF');
+    await expect(removeLastPeriod(g.id)).rejects.toThrow('この延長にはプレーが記録されています');
+    expect((await db.games.get(g.id))!.periodCount).toBe(5);
+    await expect(removeLastPeriod('nope')).rejects.toThrow('Game not found');
+  });
+
+  it('addHomePlayer appends a snapshot once and throws for a missing game', async () => {
+    const g = await mkGame();
+    const p = { id: 'h2', number: '9', name: 'Jiro' };
+    await addHomePlayer(g.id, p);
+    await addHomePlayer(g.id, p);
+    expect((await db.games.get(g.id))!.home).toEqual([...home, p]);
+    await expect(addHomePlayer('nope', p)).rejects.toThrow('Game not found');
   });
 });

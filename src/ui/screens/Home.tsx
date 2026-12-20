@@ -4,6 +4,7 @@ import { db } from '../../db/db'
 import { exportAll, importAll, backupFileName, BackupFormatError } from '../../db/backup'
 import { computeBoxScore } from '../../domain/stats'
 import type { Game, GameEvent } from '../../domain/types'
+import { shareImages } from '../../share/share'
 import { navigate } from '../../App'
 
 const TEAM_KEY = 'hoopstats.teamName'
@@ -29,16 +30,13 @@ function GameRow({ game, events }: { game: Game; events: GameEvent[] }) {
 }
 
 async function saveBackup() {
-  const data = await exportAll()
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = backupFileName(new Date())
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  try {
+    const data = await exportAll()
+    const file = new File([JSON.stringify(data)], backupFileName(new Date()), { type: 'application/json' })
+    await shareImages([file])
+  } catch {
+    alert('バックアップの保存に失敗しました')
+  }
 }
 
 async function loadBackup(file: File) {
