@@ -232,3 +232,8 @@ export async function toggleTimeout(gameId: string, side: Side, segment: number,
     await db.games.update(gameId, { timeouts: t });
   });
 }
+
+/** Put back an event removed by undo (same id and fields). */
+export async function restoreEvent(ev: GameEvent): Promise<void> {
+  await db.events.put(ev);
+}
