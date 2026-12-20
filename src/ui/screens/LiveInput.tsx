@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   db, recordEvent, undoLastEvent, setPeriod, addAwayPlayer, addHomePlayer, removeLastPeriod, finishGame,
+  substitute, toggleTimeout,
 } from '../../db/db'
+import { foulMarks, onCourtIds, timeoutSegments } from '../../domain/court'
 import { computeBoxScore, periodLabel } from '../../domain/stats'
 import { TEAM_PLAYER_ID } from '../../domain/types'
 import type { EventExtra, FoulType, Game, GamePlayer, Side } from '../../domain/types'
@@ -41,6 +43,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
   const [andOne, setAndOne] = useState<Selection>(null)
   const andOneTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [ftPending, setFtPending] = useState<FtPending>(null)
+  const [subIn, setSubIn] = useState<Selection>(null)
 
   useEffect(() => () => {
     clearTimeout(timer.current)
@@ -63,10 +66,34 @@ export default function LiveInput({ gameId }: { gameId: string }) {
   const available = (roster ?? []).filter(p => !p.archived && !game.home.some(h => h.id === p.id))
 
   function select(side: Side, playerId: string) {
+    if (subIn) {
+      setSubIn(null)
+      if (subIn.side === side && game && playerId !== TEAM_PLAYER_ID) {
+        // The substitute takes over free throws pending for the player going out.
+        if (ftPending?.side === side && ftPending.playerId === playerId) {
+          setFtPending({ ...ftPending, playerId: subIn.playerId })
+        }
+        void guarded(() => substitute(game.id, side, subIn.playerId, playerId))
+        return
+      }
+    }
     if (ftPending && !(ftPending.side === side && (ftPending.playerId === null || ftPending.playerId === playerId))) {
       setFtPending(null)
     }
     setSelected(s => (s && s.side === side && s.playerId === playerId ? null : { side, playerId }))
+  }
+
+  /** Bench tap: start a substitution, cancel it, or fill a free court spot directly. */
+  function benchTap(side: Side, playerId: string) {
+    if (!game) return
+    if (subIn?.side === side && subIn.playerId === playerId) { setSubIn(null); return }
+    if (onCourtIds(game, side).length < 5) {
+      setSubIn(null)
+      void guarded(() => substitute(game.id, side, playerId, null))
+      return
+    }
+    setSelected(null)
+    setSubIn({ side, playerId })
   }
 
   function showAndOne(sel: Selection) {
@@ -78,7 +105,9 @@ export default function LiveInput({ gameId }: { gameId: string }) {
   /** Start waiting for free throws awarded by `foulId`; preselect the shooter when known. */
   function startFt(side: Side, playerId: string | null, foulId: string) {
     setFtPending({ side, playerId, foulId })
-    setSelected(playerId ? { side, playerId } : null)
+    // Preselect only a visible (on-court) shooter.
+    const visible = playerId && game && onCourtIds(game, side).includes(playerId)
+    setSelected(visible ? { side, playerId } : null)
   }
 
   function showToast(text: string) {
@@ -199,47 +228,107 @@ export default function LiveInput({ gameId }: { gameId: string }) {
     navigate(`/game/${game.id}/result`)
   }
 
-  const renderTeam = (side: Side, players: GamePlayer[], lines: typeof box.home.players) => (
-    <section className={`team-col ${side}`}>
-      <h3>{side === 'home' ? '自チーム' : `相手: ${game.opponentName}`}</h3>
-      <div className="players">
-        {players.map(p => {
-          const st = lines.find(l => l.player.id === p.id)?.stats
-          const pf = st?.pf ?? 0
-          const tech = st?.techFouls ?? 0
-          const unsp = st?.unsportsmanlikeFouls ?? 0
-          const disq = st?.disqualifyingFouls ?? 0
-          // Rough foul-out indicators; the app does not enforce ejection.
-          const warn = pf >= 5 || tech + unsp >= 2 || disq >= 1
-          const badges = [...Array(tech).fill('T'), ...Array(unsp).fill('U'), ...(disq ? ['D'] : [])] as string[]
-          const on = selected?.side === side && selected.playerId === p.id
+  const circled = (n: number) => (n >= 1 && n <= 20 ? String.fromCodePoint(0x245f + n) : `(${n})`)
+
+  const renderCourt = (side: Side, players: GamePlayer[], lines: typeof box.home.players) => {
+    const ids = onCourtIds(game, side)
+    const teamName = side === 'home' ? '自チーム' : '相手'
+    const segs = timeoutSegments(game.periodCount)
+    return (
+      <section className={`team-col ${side}`}>
+        <div className="team-head">
+          <h3>{side === 'home' ? '自チーム' : game.opponentName}</h3>
+          <strong className="team-score">{box.final[side]}</strong>
+        </div>
+        <div className="timeouts">
+          <span>T.O</span>
+          {segs.map((seg, si) => (
+            <span key={si} className="to-seg" title={seg.label}>
+              {Array.from({ length: seg.max }, (_, i) => {
+                const used = (game.timeouts?.[side][si] ?? 0) > i
+                return (
+                  <button
+                    key={i}
+                    className={`to-box${used ? ' used' : ''}`}
+                    aria-label={`${teamName} ${seg.label} タイムアウト${i + 1}`}
+                    aria-pressed={used}
+                    onClick={() => void guarded(() => toggleTimeout(game.id, side, si, used))}
+                  >
+                    {used ? '×' : ''}
+                  </button>
+                )
+              })}
+            </span>
+          ))}
+        </div>
+        <div className="court" role="group" aria-label={`${teamName}コート`}>
+          {ids.map(id => {
+            const p = players.find(x => x.id === id)
+            if (!p) return null
+            const st = lines.find(l => l.player.id === p.id)?.stats
+            const pf = st?.pf ?? 0
+            const tu = (st?.techFouls ?? 0) + (st?.unsportsmanlikeFouls ?? 0)
+            // Rough foul-out indicator; the app does not enforce ejection.
+            const warn = pf >= 5 || tu >= 2 || (st?.disqualifyingFouls ?? 0) >= 1
+            const marks = foulMarks(events, side, p.id)
+            const on = selected?.side === side && selected.playerId === p.id
+            return (
+              <div key={p.id} className="court-row">
+                <button
+                  className={`pbtn${on ? ' selected' : ''}${subIn?.side === side ? ' sub-target' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => select(side, p.id)}
+                >
+                  <span className="pname">{`#${p.number} ${p.name}`.trim()}</span>
+                  <small>{`PTS ${st?.pts ?? 0}`}</small>
+                </button>
+                <span
+                  className={`foul-boxes${warn ? ' foul-warn' : ''}`}
+                  aria-label={`#${p.number} ファウル ${marks.map(m => `${m.code}${m.ft || ''}`).join(' ')}`.trim()}
+                >
+                  {Array.from({ length: Math.max(5, marks.length) }, (_, i) => {
+                    const m = marks[i]
+                    return (
+                      <span key={i} className={`fbox${m ? ` f-${m.type}` : ''}`} aria-hidden="true">
+                        {m && m.code}{m && m.ft > 0 && <sub>{m.ft}</sub>}
+                      </span>
+                    )
+                  })}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+    )
+  }
+
+  const renderBench = (side: Side, players: GamePlayer[], lines: typeof box.home.players) => {
+    const ids = onCourtIds(game, side)
+    const teamOn = selected?.side === side && selected.playerId === TEAM_PLAYER_ID
+    return (
+      <div className={`bench ${side}`} role="group" aria-label={`${side === 'home' ? '自チーム' : '相手'}ベンチ`}>
+        <span className="bench-label">ベンチ</span>
+        {players.filter(p => !ids.includes(p.id)).map(p => {
+          const pf = lines.find(l => l.player.id === p.id)?.stats.pf ?? 0
+          const on = subIn?.side === side && subIn.playerId === p.id
           return (
-            <button
-              key={p.id}
-              className={`pbtn${on ? ' selected' : ''}${warn ? ' foul-warn' : ''}`}
-              aria-pressed={on}
-              onClick={() => select(side, p.id)}
-            >
-              <span className="pname">{`#${p.number} ${p.name}`.trim()}</span>
-              <small>
-                {`PTS ${st?.pts ?? 0} / F ${pf}`}
-                {badges.map((b, i) => <span key={i} className={`foul-badge badge-${b}`}>{b}</span>)}
-              </small>
+            <button key={p.id} className={`bbtn${on ? ' selected' : ''}`} aria-pressed={on}
+              onClick={() => benchTap(side, p.id)}>
+              {`#${p.number} ${p.name}`.trim()}
+              {pf > 0 && <span className="bench-pf">{` ${circled(pf)}`}</span>}
             </button>
           )
         })}
-        <button
-          className={`pbtn team${selected?.side === side && selected.playerId === TEAM_PLAYER_ID ? ' selected' : ''}`}
-          aria-pressed={selected?.side === side && selected.playerId === TEAM_PLAYER_ID}
-          onClick={() => select(side, TEAM_PLAYER_ID)}
-        >
+        <button className={`bbtn team${teamOn ? ' selected' : ''}`} aria-pressed={teamOn}
+          onClick={() => select(side, TEAM_PLAYER_ID)}>
           {side === 'home' ? 'チーム' : '不明'}
         </button>
-        {side === 'away' && <button className="pbtn secondary" onClick={addAway}>＋背番号</button>}
-        {side === 'home' && <button className="pbtn secondary" onClick={() => setPicker(true)}>＋選手</button>}
+        {side === 'away' && <button className="bbtn secondary" onClick={addAway}>＋背番号</button>}
+        {side === 'home' && <button className="bbtn secondary" onClick={() => setPicker(true)}>＋選手</button>}
       </div>
-    </section>
-  )
+    )
+  }
 
   return (
     <div className="live">
@@ -267,12 +356,24 @@ export default function LiveInput({ gameId }: { gameId: string }) {
         <button className="secondary" onClick={() => setDialog('events')}>プレー一覧</button>
         <button onClick={finish}>試合終了</button>
       </header>
-      <div className="live-teams">
-        {renderTeam('home', game.home, box.home.players)}
-        {renderTeam('away', game.away, box.away.players)}
-      </div>
-      {(ftPending || andOne) && (
-        <div className="live-banners">
+      <div className="live-board">
+        {renderCourt('home', game.home, box.home.players)}
+        <div className="center">
+          <table className="period-table" aria-label="クォーター別得点">
+            <tbody>
+              {box.periodScores.home.map((h, i) => (
+                <tr key={i} className={i + 1 === game.currentPeriod ? 'current' : ''}>
+                  <td>{h}</td><th scope="row">{periodLabel(i + 1)}</th><td>{box.periodScores.away[i]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {subIn && (
+            <div className="sub-banner">
+              <span>{`交代: ${playerLabel(game, subIn.side, subIn.playerId)} → ?`}</span>
+              <button className="secondary" aria-label="交代を取り消し" onClick={() => setSubIn(null)}>×</button>
+            </div>
+          )}
           {ftPending && (
             <div className="ft-banner">
               <span>{ftPending.playerId ? `FT待ち: ${playerLabel(game, ftPending.side, ftPending.playerId)}` : 'FT待ち'}</span>
@@ -280,19 +381,22 @@ export default function LiveInput({ gameId }: { gameId: string }) {
             </div>
           )}
           {andOne && <button className="and-one" onClick={() => void addAndOne()}>＋1（カウント）</button>}
+          <div className={`live-plays${selected ? '' : ' idle'}`}>
+            {PLAYS.map(p => (
+              <button
+                key={p.type}
+                className={`playbtn ${playClass(p.type)}${ftPending && (p.type === 'FT_MADE' || p.type === 'FT_MISS') ? ' ft-pending' : ''}`}
+                onClick={() => play(p.type)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
-      )}
-      <footer className={`live-plays${selected ? '' : ' idle'}`}>
-        {PLAYS.map(p => (
-          <button
-            key={p.type}
-            className={`playbtn ${playClass(p.type)}${ftPending && (p.type === 'FT_MADE' || p.type === 'FT_MISS') ? ' ft-pending' : ''}`}
-            onClick={() => play(p.type)}
-          >
-            {p.label}
-          </button>
-        ))}
-      </footer>
+        {renderCourt('away', game.away, box.away.players)}
+        {renderBench('home', game.home, box.home.players)}
+        {renderBench('away', game.away, box.away.players)}
+      </div>
       {foulBy && (
         <FoulPanel
           opponents={game[other(foulBy.side)]}

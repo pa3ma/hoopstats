@@ -72,6 +72,10 @@ function parseBackup(json: string): BackupFile {
   if (data.teamName !== undefined && typeof data.teamName !== 'string') throw new BackupFormatError();
   for (const g of games) {
     if (!Array.isArray(g.home) || !Array.isArray(g.away) || !isObject(g.minutes)) throw new BackupFormatError();
+    for (const k of ['onCourt', 'timeouts'] as const) {
+      const v = g[k];
+      if (v !== undefined && !(isObject(v) && Array.isArray(v.home) && Array.isArray(v.away))) throw new BackupFormatError();
+    }
   }
   for (const e of events) {
     if (typeof e.gameId !== 'string' || !EVENT_TYPES.includes(e.type as EventType)) throw new BackupFormatError();

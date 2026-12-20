@@ -17,6 +17,10 @@ export interface Game {
   periodCount: number /* >=4 */; currentPeriod: number;
   minutes: Record<string, number>;   // key `${side}:${playerId}`, cumulative minutes
   status: 'live' | 'final'; createdAt: number;
+  // Player ids on court per side; absent means the first five of each list.
+  onCourt?: { home: string[]; away: string[] };
+  // Timeouts used per segment: 0 = first half, 1 = second half, 2+ = each overtime.
+  timeouts?: { home: number[]; away: number[] };
 }
 export interface GameEvent { id: string; gameId: string; side: Side; playerId: string;
   type: EventType; period: number; createdAt: number;
