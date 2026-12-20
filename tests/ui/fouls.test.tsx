@@ -36,6 +36,17 @@ describe('fouls in live input', () => {
     expect(screen.queryByRole('dialog', { name: 'ファウルの種類' })).toBeNull();
   });
 
+  it('backdrop tap on fouled-player step records shooting, not personal', async () => {
+    await setup();
+    click(/#4/); click('PF');
+    const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'シューティング' }));
+    fireEvent.click(panel.parentElement!);
+    await waitFor(async () => expect(await db.events.count()).toBe(1));
+    expect((await events())[0]).toMatchObject({ type: 'PF', foulType: 'shooting' });
+    expect(await screen.findByText('FT待ち')).toBeTruthy();
+  });
+
   it('technical from panel records foulType technical', async () => {
     await setup();
     click(/#7 田中/); click('PF');

@@ -13,7 +13,7 @@ export default function FoulPanel({ opponents, onSelect, onClose }: Props) {
   const [step, setStep] = useState<'type' | 'fouled'>('type')
 
   return (
-    <div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="modal-backdrop" onClick={e => { if (e.target !== e.currentTarget) return; if (step === 'fouled') onSelect('shooting'); else onClose() }}>
       <div className="modal foul-panel" role="dialog" aria-label="ファウルの種類">
         {step === 'type' ? (
           <>
