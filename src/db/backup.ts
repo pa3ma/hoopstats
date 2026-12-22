@@ -1,6 +1,7 @@
 import { db } from './db';
 import { FOUL_TYPES } from '../domain/types';
 import type { EventType, FoulType, Game, GameEvent, RosterPlayer, Tournament } from '../domain/types';
+import { APP_NAME } from '../appName';
 
 export interface BackupFile {
   app: 'hoopstats'; version: 1; exportedAt: string;
@@ -47,10 +48,10 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-/** File name based on local time: hoopstats-backup-YYYYMMDD-HHmm.json */
+/** File name based on local time: バスタッツ-backup-YYYYMMDD-HHmm.json */
 export function backupFileName(d: Date): string {
   const date = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
-  return `hoopstats-backup-${date}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+  return `${APP_NAME}-backup-${date}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {

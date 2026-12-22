@@ -64,7 +64,7 @@ describe('GameResult', () => {
     fireEvent.click(screen.getByRole('button', { name: '画像で共有' }));
     await waitFor(() => expect(shareImages).toHaveBeenCalledTimes(1));
     const files = vi.mocked(shareImages).mock.calls[0][0];
-    expect(files.map(f => f.name)).toEqual(['hoopstats-20261220-Rivals-1.png']);
+    expect(files.map(f => f.name)).toEqual(['バスタッツ-20261220-Rivals-1.png']);
     expect(files[0].type).toBe('image/png');
     expect(await screen.findByText('画像を保存しました')).toBeTruthy();
   });
@@ -85,7 +85,7 @@ describe('GameResult', () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: '画像で共有' }));
     await waitFor(() => expect(shareImages).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(shareImages).mock.calls[0][0][0].name).toBe('hoopstats-20261220-A_B_C_D_-1.png');
+    expect(vi.mocked(shareImages).mock.calls[0][0][0].name).toBe('バスタッツ-20261220-A_B_C_D_-1.png');
   });
 
   it('moving an event to another period updates period scores', async () => {

@@ -8,6 +8,9 @@ const LONG_OPP = '東京都立第三高等学校バスケットボール部'
 test('full flow: roster, game, reload, OT, minutes, share, offline', async ({ page, context }) => {
   autoDialogs(page, ['11', '佐藤'])
   await page.goto('/')
+  await expect(page).toHaveTitle('バスタッツ')
+  const manifest = await (await page.request.get('/manifest.webmanifest')).json()
+  expect([manifest.name, manifest.short_name]).toEqual(['バスタッツ', 'バスタッツ'])
   await page.getByLabel('自チーム名').fill('ホープスターズ川崎')
   await addRoster(page, [['7', LONG_NAME], ['10', '鈴木一郎'], ['15', '高橋']])
   await startGame(page, LONG_OPP, ['4', '9'])

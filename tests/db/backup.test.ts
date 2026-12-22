@@ -102,7 +102,7 @@ describe('backup', () => {
   });
 
   it('backupFileName uses zero-padded local time', () => {
-    expect(backupFileName(new Date(2026, 0, 5, 3, 7))).toBe('hoopstats-backup-20260105-0307.json');
+    expect(backupFileName(new Date(2026, 0, 5, 3, 7))).toBe('バスタッツ-backup-20260105-0307.json');
   });
 
   it('team name round trips through localStorage', async () => {
