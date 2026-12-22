@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { score } from './helpers';
 import App from '../../src/App';
 import * as dbmod from '../../src/db/db';
 import { db, createGame, addRosterPlayer, recordEvent, setPeriod } from '../../src/db/db';
@@ -27,11 +28,11 @@ afterEach(() => vi.restoreAllMocks());
 describe('LiveInput', () => {
   it('records event after selecting player then action and clears selection', async () => {
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: /#7 田中/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^#7 田中/ }));
     fireEvent.click(screen.getByRole('button', { name: '3P○' }));
     await waitFor(async () => expect(await db.events.count()).toBe(1));
     expect((await db.events.toArray())[0].type).toBe('FG3_MADE');
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', '#7 田中 3P○');
+    expect(await screen.findByRole('button', { name: '修正: #7 田中 3P○' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '3P○' }));
     await new Promise(r => setTimeout(r, 50));
     expect(await db.events.count()).toBe(1);
@@ -46,11 +47,11 @@ describe('LiveInput', () => {
 
   it('undo removes last event and updates score', async () => {
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: /#7 田中/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^#7 田中/ }));
     fireEvent.click(screen.getByRole('button', { name: '3P○' }));
-    await screen.findByText('3 - 0');
+    await score(3, 0);
     fireEvent.click(screen.getByRole('button', { name: '取り消し' }));
-    await screen.findByText('0 - 0');
+    await score(0, 0);
     expect(await db.events.count()).toBe(0);
   });
 
@@ -83,13 +84,13 @@ describe('LiveInput', () => {
 
   it('event list delete updates score', async () => {
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: /#7 田中/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^#7 田中/ }));
     fireEvent.click(screen.getByRole('button', { name: '2P○' }));
-    await screen.findByText('2 - 0');
+    await score(2, 0);
     fireEvent.click(screen.getByRole('button', { name: 'プレー一覧' }));
     const row = await screen.findByTestId('event-row');
     fireEvent.click(within(row).getByRole('button', { name: '削除' }));
-    await screen.findByText('0 - 0');
+    await score(0, 0);
     expect(await db.events.count()).toBe(0);
   });
 
@@ -132,7 +133,7 @@ describe('LiveInput', () => {
   it('shows an error banner when recording fails', async () => {
     await setup();
     vi.spyOn(dbmod, 'recordEvent').mockRejectedValue(new Error('boom'));
-    fireEvent.click(screen.getByRole('button', { name: /#7 田中/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^#7 田中/ }));
     fireEvent.click(screen.getByRole('button', { name: '2P○' }));
     expect(await screen.findByText('記録できませんでした。もう一度押してください')).toBeTruthy();
     expect(await db.events.count()).toBe(0);
@@ -147,9 +148,9 @@ describe('LiveInput', () => {
 
   it('undo shows a toast naming the removed play', async () => {
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: /#7 田中/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^#7 田中/ }));
     fireEvent.click(screen.getByRole('button', { name: '3P○' }));
-    await screen.findByText('3 - 0');
+    await score(3, 0);
     fireEvent.click(screen.getByRole('button', { name: '取り消し' }));
     expect(await screen.findByText('取り消し: #7 田中 3P○')).toBeTruthy();
   });
@@ -166,15 +167,15 @@ describe('LiveInput', () => {
     fireEvent.click(await within(dlg).findByRole('button', { name: '#9 佐藤' }));
     await waitFor(async () =>
       expect((await db.games.get(game.id))!.home).toContainEqual({ id: extra.id, number: '9', name: '佐藤' }));
-    expect(await screen.findByRole('button', { name: /#9 佐藤/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^#9 佐藤/ })).toBeTruthy();
   });
 
   it('event list can move an event to another period', async () => {
     await setup();
     await setPeriod(game.id, 2);
-    fireEvent.click(await screen.findByRole('button', { name: /#7 田中/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^#7 田中/ }));
     fireEvent.click(screen.getByRole('button', { name: '2P○' }));
-    await screen.findByText('2 - 0');
+    await score(2, 0);
     fireEvent.click(screen.getByRole('button', { name: 'プレー一覧' }));
     const row = await screen.findByTestId('event-row');
     fireEvent.change(within(row).getByLabelText('ピリオドを変更'), { target: { value: '3' } });

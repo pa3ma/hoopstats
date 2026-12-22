@@ -86,3 +86,35 @@ export function pendingFt(events: GameEvent[]): PendingFt | null {
   }
   return found;
 }
+
+export interface FollowUp {
+  /** The latest event; identifies this follow-up. */
+  eventId: string;
+  offer: Partial<Record<Side, 'AST' | 'OREB' | 'DREB' | 'STL'>>;
+  /** Player the offer does not apply to (a scorer cannot assist themselves). */
+  exceptId?: string;
+  andOne: { side: Side; playerId: string } | null;
+}
+
+/** Plays that usually come right after the latest event, derived from the events so that undo and reloads keep them. */
+export function followUp(events: GameEvent[], period: number): FollowUp | null {
+  const [last, prev] = [...events].sort((a, b) => b.createdAt - a.createdAt);
+  if (!last || last.period !== period) return null;
+  const other: Side = last.side === 'home' ? 'away' : 'home';
+  const made = (e: GameEvent | undefined) => e?.type === 'FG2_MADE' || e?.type === 'FG3_MADE';
+  const miss = (e: GameEvent | undefined) => e?.type === 'FG2_MISS' || e?.type === 'FG3_MISS';
+  const eventId = last.id;
+  if (made(last)) {
+    return { eventId, offer: { [last.side]: 'AST' }, exceptId: last.playerId, andOne: { side: last.side, playerId: last.playerId } };
+  }
+  if (last.type === 'AST' && made(prev) && prev.side === last.side && prev.period === period) {
+    return { eventId, offer: {}, andOne: { side: prev.side, playerId: prev.playerId } };
+  }
+  if (miss(last)) return { eventId, offer: { [last.side]: 'OREB', [other]: 'DREB' }, andOne: null };
+  // A block leaves the rebound of the blocked shot open.
+  if (last.type === 'BLK' && miss(prev) && prev.side === other && prev.period === period) {
+    return { eventId, offer: { [other]: 'OREB', [last.side]: 'DREB' }, andOne: null };
+  }
+  if (last.type === 'TO') return { eventId, offer: { [other]: 'STL' }, andOne: null };
+  return null;
+}

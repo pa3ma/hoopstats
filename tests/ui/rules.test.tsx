@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { otherFoul } from './helpers';
 import App from '../../src/App';
 import { db, createGame, recordEvent, setPeriod } from '../../src/db/db';
 import type { Game } from '../../src/domain/types';
@@ -15,11 +16,10 @@ async function setup(period = 1) {
 }
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const ftBtn = () => screen.getByRole('button', { name: 'FT○' }) as HTMLButtonElement;
-async function foul(type: string, fouled?: RegExp) {
-  fireEvent.click(within(screen.getByRole('group', { name: '相手コート' })).getByRole('button', { name: /^#4(?! ファウル)/ })); click('PF');
-  const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
-  fireEvent.click(within(panel).getByRole('button', { name: type }));
-  if (fouled) fireEvent.click(within(panel).getByRole('button', { name: fouled }));
+async function foul(type: string, shooter?: RegExp) {
+  fireEvent.click(within(screen.getByRole('group', { name: '相手コート' })).getByRole('button', { name: /^#4 (?!ファウル)/ }));
+  if (type === 'テクニカル') await otherFoul(type); else click(type);
+  if (shooter) { await screen.findByText('FT待ち'); click(shooter); }
 }
 
 beforeEach(async () => {
@@ -30,13 +30,13 @@ beforeEach(async () => {
 describe('free throw rules', () => {
   it('FT buttons are disabled without a pending foul', async () => {
     await setup();
-    click(/#7 田中/);
+    click(/^#7 田中/);
     expect(ftBtn().disabled).toBe(true);
   });
 
   it('shooting foul ends FT pending after 3 free throws', async () => {
     await setup();
-    await foul('シューティング', /#7 田中/);
+    await foul('ファウル シュート3本', /^#7 田中/);
     await screen.findByText('FT待ち: #7 田中'); await screen.findByText('0/3');
     for (let i = 1; i <= 3; i++) {
       click('FT○');
@@ -48,10 +48,10 @@ describe('free throw rules', () => {
 
   it('re-tapping the pending shooter keeps it selected', async () => {
     await setup();
-    await foul('シューティング', /#7 田中/);
+    await foul('ファウル シュート3本', /^#7 田中/);
     await screen.findByText('0/3');
     for (let i = 1; i <= 2; i++) {
-      click(/#7 田中/); click('FT○');
+      click(/^#7 田中/); click('FT○');
       await waitFor(async () => expect(await db.events.count()).toBe(i + 1));
     }
   });
@@ -60,7 +60,7 @@ describe('free throw rules', () => {
     await setup();
     await foul('テクニカル');
     await screen.findByText('FT待ち'); await screen.findByText('0/1');
-    click(/#7 田中/); click('FT×');
+    click(/^#7 田中/); click('FT×');
     await waitFor(async () => expect(await db.events.count()).toBe(2));
     await waitFor(() => expect(screen.queryByText(/FT待ち/)).toBeNull());
   });
@@ -69,13 +69,13 @@ describe('free throw rules', () => {
     await setup();
     for (let i = 0; i < 4; i++) await recordEvent(game.id, 'away', 'a4', 'PF', { foulType: 'personal' });
     await waitFor(async () => expect(await db.events.count()).toBe(4));
-    await foul('パーソナル');
+    await foul('ファウル 通常');
     expect(await screen.findByText('0/2')).toBeTruthy();
   });
 
   it('personal foul below the bonus gives no free throws', async () => {
     await setup();
-    await foul('パーソナル');
+    await foul('ファウル 通常');
     await waitFor(async () => expect(await db.events.count()).toBe(1));
     expect(screen.queryByText(/FT待ち/)).toBeNull();
   });
@@ -104,6 +104,7 @@ describe('live shooting percentages', () => {
     await recordEvent(game.id, 'home', 'h7', 'FG2_MADE');
     await recordEvent(game.id, 'home', 'h7', 'FG2_MISS');
     await recordEvent(game.id, 'home', 'h7', 'FG3_MISS');
-    expect(await screen.findByText('2P 1/2 50% · 3P 0/1 0%')).toBeTruthy();
+    expect(await screen.findByText('2P 1/2 50%')).toBeTruthy();
+    expect(await screen.findByText('3P 0/1 0%')).toBeTruthy();
   });
 });
