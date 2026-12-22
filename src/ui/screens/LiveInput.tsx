@@ -5,13 +5,13 @@ import {
   setPeriod, addAwayPlayer, addHomePlayer, removeLastPeriod, finishGame,
   substitute, toggleTimeout,
 } from '../../db/db'
-import { ftAward, foulMarks, onCourtIds, pendingFt, teamFouls, timeoutSegmentOf, timeoutSegments } from '../../domain/court'
+import { ftAward, foulMarks, isOut, linkedFts, onCourtIds, pendingFt, teamFouls, timeoutSegmentOf, timeoutSegments } from '../../domain/court'
 import { computeBoxScore, periodLabel } from '../../domain/stats'
 import { FOUL_TYPES, FOUL_TYPE_LABELS, TEAM_PLAYER_ID } from '../../domain/types'
 import type { EventExtra, FoulType, Game, GamePlayer, HistoryEntry, Side } from '../../domain/types'
 import { navigate } from '../../App'
 import MinutesDialog from '../components/MinutesDialog'
-import EventList, { PLAYS, playLabel, playerLabel } from '../components/EventList'
+import EventList, { PLAYS, deleteLabel, playLabel, playerLabel } from '../components/EventList'
 import FoulPanel from '../components/FoulPanel'
 
 type Selection = { side: Side; playerId: string } | null
@@ -50,6 +50,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
   const [subIn, setSubIn] = useState<Selection>(null)
   // Blocks a second free throw while the first is being written (double tap).
   const ftBusy = useRef(false)
+  const [plusOneFor, setPlusOneFor] = useState<Selection>(null)
   const [editFoul, setEditFoul] = useState<string | null>(null)
   const [listFor, setListFor] = useState<Selection>(null)
 
@@ -177,11 +178,11 @@ export default function LiveInput({ gameId }: { gameId: string }) {
     ftBusy.current = false
   }
 
-  async function recordFoul(by: NonNullable<Selection>, foulType: FoulType, fouledPlayerId?: string) {
+  async function recordFoul(by: NonNullable<Selection>, foulType: FoulType, fouledPlayerId?: string, offensive = false) {
     if (!game) return
     setFoulBy(null)
     showAndOne(null)
-    const ftMax = ftAward(foulType, teamFouls(events ?? [], by.side, game.currentPeriod))
+    const ftMax = offensive ? 0 : ftAward(foulType, teamFouls(events ?? [], by.side, game.currentPeriod))
     const extra: EventExtra = { foulType, ftMax, ...(fouledPlayerId ? { fouledPlayerId } : {}) }
     await guarded(async () => {
       await recordEvent(game.id, by.side, by.playerId, 'PF', extra)
@@ -189,12 +190,12 @@ export default function LiveInput({ gameId }: { gameId: string }) {
     }, '記録できませんでした。もう一度押してください')
   }
 
-  async function addAndOne() {
-    if (!game || !andOne) return
-    const shooter = andOne
+  async function addAndOne(shooter: NonNullable<Selection>, foulerId: string) {
+    if (!game) return
+    setPlusOneFor(null)
     showAndOne(null)
     await guarded(async () => {
-      await recordEvent(game.id, other(shooter.side), TEAM_PLAYER_ID, 'PF',
+      await recordEvent(game.id, other(shooter.side), foulerId, 'PF',
         { foulType: 'shooting', andOne: true, ftMax: 1, fouledPlayerId: shooter.playerId })
       showToast(`${playerLabel(game, shooter.side, shooter.playerId)} カウント`)
     }, '記録できませんでした。もう一度押してください')
@@ -296,10 +297,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
             const p = players.find(x => x.id === id)
             if (!p) return null
             const st = lines.find(l => l.player.id === p.id)?.stats
-            const pf = st?.pf ?? 0
-            const tu = (st?.techFouls ?? 0) + (st?.unsportsmanlikeFouls ?? 0)
-            // Rough foul-out indicator; the app does not enforce ejection.
-            const warn = pf >= 5 || tu >= 2 || (st?.disqualifyingFouls ?? 0) >= 1
+            const warn = isOut(st)
             const marks = foulMarks(events, side, p.id)
             const on = selected?.side === side && selected.playerId === p.id
             return (
@@ -310,7 +308,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
                   onClick={() => select(side, p.id)}
                 >
                   <span className="pname">{`#${p.number} ${p.name}`.trim()}</span>
-                  <small>{`PTS ${st?.pts ?? 0}`}</small>
+                  <small>{`PTS ${st?.pts ?? 0}`}{warn && <b className="out">退場</b>}</small>
                   {st && (
                     <small className="shoot-pct">
                       {`2P ${shot(st.fg2m, st.fg2a)} · 3P ${shot(st.fg3m, st.fg3a)}`}
@@ -348,13 +346,16 @@ export default function LiveInput({ gameId }: { gameId: string }) {
       <div className={`bench ${side}`} role="group" aria-label={`${side === 'home' ? '自チーム' : '相手'}ベンチ`}>
         <span className="bench-label">ベンチ</span>
         {players.filter(p => !ids.includes(p.id)).map(p => {
-          const pf = lines.find(l => l.player.id === p.id)?.stats.pf ?? 0
+          const st = lines.find(l => l.player.id === p.id)?.stats
+          const pf = st?.pf ?? 0
+          const out = isOut(st)
           const on = subIn?.side === side && subIn.playerId === p.id
           return (
-            <button key={p.id} className={`bbtn${on ? ' selected' : ''}`} aria-pressed={on}
+            <button key={p.id} className={`bbtn${on ? ' selected' : ''}${out ? ' foul-warn' : ''}`} aria-pressed={on}
               onClick={() => benchTap(side, p.id)}>
               {`#${p.number} ${p.name}`.trim()}
               {pf > 0 && <span className="bench-pf">{` ${circled(pf)}`}</span>}
+              {out && <b className="out">退場</b>}
             </button>
           )
         })}
@@ -420,7 +421,7 @@ export default function LiveInput({ gameId }: { gameId: string }) {
               <button className="ft-end" onClick={() => { setSelected(null); void guarded(() => endFreeThrows(ftPending.foulId)) }}>FT終了</button>
             </div>
           )}
-          {andOne && <button className="and-one" onClick={() => void addAndOne()}>＋1（カウント）</button>}
+          {andOne && <button className="and-one" onClick={() => { showAndOne(andOne); setPlusOneFor(andOne) }}>＋1（カウント）</button>}
           <div className={`live-plays${selected ? '' : ' idle'}`}>
             {PLAYS.map(p => (
               <button
@@ -443,8 +444,25 @@ export default function LiveInput({ gameId }: { gameId: string }) {
         <FoulPanel
           opponents={game[other(foulBy.side)]}
           onSelect={(t, fouled) => void recordFoul(foulBy, t, fouled)}
+          onOffensive={() => void recordFoul(foulBy, 'personal', undefined, true)}
           onClose={() => void recordFoul(foulBy, 'personal')}
         />
+      )}
+      {plusOneFor && (
+        <div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setPlusOneFor(null) }}>
+          <div className="modal foul-panel" role="dialog" aria-label="ファウルした選手">
+            <h2>ファウルした選手</h2>
+            <div className="foul-types">
+              {game[other(plusOneFor.side)].filter(p => onCourtIds(game, other(plusOneFor.side)).includes(p.id)).map(p => (
+                <button key={p.id} className="pbtn" onClick={() => void addAndOne(plusOneFor, p.id)}>
+                  {`#${p.number} ${p.name}`.trim()}
+                </button>
+              ))}
+              <button className="secondary" onClick={() => void addAndOne(plusOneFor, TEAM_PLAYER_ID)}>不明</button>
+            </div>
+            <button className="secondary" onClick={() => setPlusOneFor(null)}>やめる</button>
+          </div>
+        </div>
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
       {error && <div className="toast error" role="alert">{error}</div>}
@@ -483,7 +501,9 @@ export default function LiveInput({ gameId }: { gameId: string }) {
                 ))}
               </div>
               <div className="row">
-                <button className="danger" onClick={() => { close(); void guarded(() => deleteEvent(ev.id)) }}>削除</button>
+                <button className="danger" onClick={() => { close(); void guarded(() => deleteEvent(ev.id)) }}>
+                  {deleteLabel(linkedFts(events, ev.id).length)}
+                </button>
                 <button className="secondary" onClick={close}>閉じる</button>
               </div>
             </div>

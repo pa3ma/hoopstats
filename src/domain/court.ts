@@ -1,5 +1,5 @@
 import { periodLabel } from './stats';
-import type { FoulType, Game, GameEvent, Side } from './types';
+import type { FoulType, Game, GameEvent, Side, StatLine } from './types';
 
 /** Ids of the players on court; legacy games default to the first five of the list. */
 export function onCourtIds(game: Game, side: Side): string[] {
@@ -54,6 +54,16 @@ export function ftAward(foulType: FoulType, teamFoulsBefore: number): number {
   }
 }
 
+/** Free throws entered for a foul. */
+export function linkedFts(events: GameEvent[], foulId: string): GameEvent[] {
+  return events.filter(e => (e.type === 'FT_MADE' || e.type === 'FT_MISS') && e.linkedFoulId === foulId);
+}
+
+/** Fouled out or ejected. Only shown: the app never blocks input for the player. */
+export function isOut(s: Pick<StatLine, 'pf' | 'techFouls' | 'unsportsmanlikeFouls' | 'disqualifyingFouls'> | undefined): boolean {
+  return !!s && (s.pf >= 5 || s.techFouls + s.unsportsmanlikeFouls >= 2 || s.disqualifyingFouls >= 1);
+}
+
 export interface PendingFt { foulId: string; side: Side; playerId: string | null; max: number; count: number; period: number }
 
 /**
@@ -61,12 +71,11 @@ export interface PendingFt { foulId: string; side: Side; playerId: string | null
  * The latest foul with unfinished free throws wins.
  */
 export function pendingFt(events: GameEvent[]): PendingFt | null {
-  const isFt = (e: GameEvent) => e.type === 'FT_MADE' || e.type === 'FT_MISS';
   let found: PendingFt | null = null;
   let at = -Infinity;
   for (const foul of events) {
     if (foul.type !== 'PF' || !foul.ftMax || foul.ftDone || foul.createdAt < at) continue;
-    const taken = events.filter(e => isFt(e) && e.linkedFoulId === foul.id);
+    const taken = linkedFts(events, foul.id);
     if (taken.length >= foul.ftMax) continue;
     at = foul.createdAt;
     found = {

@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { ftAward, onCourtIds, pendingFt, teamFouls, timeoutSegments } from '../domain/court';
+import { ftAward, linkedFts, onCourtIds, pendingFt, teamFouls, timeoutSegments } from '../domain/court';
 import type {
   EventExtra,
   EventType, Game, GameEvent, GamePlayer, HistoryEntry, RosterPlayer, Side, Tournament,
@@ -162,20 +162,27 @@ export async function endFreeThrows(foulId: string): Promise<void> {
 }
 
 async function changeEvent(
-  id: string, kind: HistoryEntry['kind'], change: (ev: GameEvent, game: Game) => Promise<GameEvent | null>,
+  id: string, kind: HistoryEntry['kind'], change: (ev: GameEvent, game: Game) => Promise<GameEvent>,
 ): Promise<void> {
   await db.transaction('rw', db.games, db.events, async () => {
     const ev = await db.events.get(id);
     if (!ev) return;
     const game = await db.games.get(ev.gameId);
     if (!game) throw new Error(NOT_FOUND);
-    const next = await change(ev, game);
-    await commit(game, { kind, evBefore: [ev], evAfter: next ? [next] : [] });
+    await commit(game, { kind, evBefore: [ev], evAfter: [await change(ev, game)] });
   });
 }
 
+/** Delete an event; a foul takes the free throws it awarded with it. */
 export async function deleteEvent(id: string): Promise<void> {
-  await changeEvent(id, 'delete', async () => null);
+  await db.transaction('rw', db.games, db.events, async () => {
+    const ev = await db.events.get(id);
+    if (!ev) return;
+    const game = await db.games.get(ev.gameId);
+    if (!game) throw new Error(NOT_FOUND);
+    const linked = linkedFts(await getGameEvents(ev.gameId), id);
+    await commit(game, { kind: 'delete', evBefore: [ev, ...linked], evAfter: [] });
+  });
 }
 
 export async function updateEvent(

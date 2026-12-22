@@ -75,6 +75,7 @@ describe('fouls in live input', () => {
     await setup();
     click(/#7 田中/); click('2P○');
     fireEvent.click(await screen.findByRole('button', { name: '＋1（カウント）' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルした選手' })).getByRole('button', { name: '不明' }));
     expect(await screen.findByText('FT待ち: #7 田中')).toBeTruthy();
     await waitFor(async () => expect(await db.events.count()).toBe(2));
     click('FT○');
@@ -88,6 +89,7 @@ describe('fouls in live input', () => {
     await setup();
     click(/#7 田中/); click('2P○');
     fireEvent.click(await screen.findByRole('button', { name: '＋1（カウント）' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルした選手' })).getByRole('button', { name: '不明' }));
     await screen.findByText('FT待ち: #7 田中');
     click(/#8 鈴木/);
     expect(await screen.findByText('FT待ち: #8 鈴木')).toBeTruthy();

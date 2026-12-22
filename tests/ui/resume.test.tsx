@@ -112,3 +112,50 @@ describe('undo reverts the last operation', () => {
     expect(await db.events.count()).toBe(2);
   });
 });
+
+describe('foul bookkeeping', () => {
+  it('+1 credits the foul to the chosen opponent; cancelling records nothing', async () => {
+    await setup();
+    tap(1); click('2P○');
+    fireEvent.click(await screen.findByRole('button', { name: '＋1（カウント）' }));
+    let d = within(await screen.findByRole('dialog', { name: 'ファウルした選手' }));
+    fireEvent.click(d.getByRole('button', { name: 'やめる' }));
+    expect(await db.events.count()).toBe(1);
+    fireEvent.click(await screen.findByRole('button', { name: '＋1（カウント）' }));
+    d = within(await screen.findByRole('dialog', { name: 'ファウルした選手' }));
+    fireEvent.click(d.getByRole('button', { name: '#9' }));
+    await screen.findByText('0/1');
+    expect((await events())[1]).toMatchObject({ side: 'away', playerId: 'a9', andOne: true, fouledPlayerId: 'h1' });
+  });
+
+  it('an offensive foul awards no free throws even in the bonus', async () => {
+    await setup();
+    for (let i = 0; i < 4; i++) await recordEvent(game.id, 'home', 'h1', 'PF', { foulType: 'personal', ftMax: 0 });
+    await screen.findByLabelText('#1 ファウル P P P P');
+    tap(2); click('PF');
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: 'オフェンス（FTなし）' }));
+    await screen.findByLabelText('#2 ファウル P');
+    expect(screen.queryByText(/FT待ち/)).toBeNull();
+    expect((await events())[4]).toMatchObject({ foulType: 'personal', ftMax: 0 });
+  });
+
+  it('a player with five fouls is marked as out, on court and on the bench', async () => {
+    await setup();
+    for (const p of ['h1', 'h6']) for (let i = 0; i < 5; i++) await recordEvent(game.id, 'home', p, 'PF', { ftMax: 0 });
+    await waitFor(() => expect(court().getByRole('button', { name: /^#1 選手1/ }).textContent).toContain('退場'));
+    const b6 = within(screen.getByRole('group', { name: '自チームベンチ' })).getByRole('button', { name: /^#6/ });
+    await waitFor(() => expect(b6.textContent).toContain('退場'));
+    expect(court().getByRole('button', { name: /^#2 選手2/ }).textContent).not.toContain('退場');
+  });
+
+  it('deleting a foul also deletes its free throws; one undo restores all', async () => {
+    await setup(); await shootingFoul();
+    click('FT○'); await screen.findByText('1/3');
+    click('FT○'); await screen.findByText('2/3');
+    click('#9 ファウル1を修正');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '削除（FT 2本も消えます）' }));
+    await waitFor(async () => expect(await db.events.count()).toBe(0));
+    click('取り消し'); await screen.findByText('2/3');
+    expect(await db.events.count()).toBe(3);
+  });
+});
