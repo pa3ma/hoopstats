@@ -5,6 +5,7 @@ import GameSetup from './ui/screens/GameSetup'
 import LiveInput from './ui/screens/LiveInput'
 import GameResult from './ui/screens/GameResult'
 import Averages from './ui/screens/Averages'
+import Licenses from './ui/screens/Licenses'
 
 /** Navigate by setting the hash, e.g. navigate('/setup') -> '#/setup'. */
 export function navigate(path: string): void {
@@ -31,6 +32,7 @@ export default function App() {
   else if (/^\/game\/[^/]+\/live$/.test(path)) screen = <LiveInput gameId={path.split('/')[2]} />
   else if (/^\/game\/[^/]+\/result$/.test(path)) screen = <GameResult gameId={path.split('/')[2]} />
   else if (path === '/averages') screen = <Averages />
+  else if (path === '/licenses') screen = <Licenses />
   else screen = <Home />
   return <main className="app">{screen}</main>
 }

@@ -47,3 +47,7 @@ npm run build   # type check + production build into dist/
 ```
 
 `main` ブランチに push すると、GitHub Actions（`.github/workflows/pages.yml`）がテストとビルドを行い GitHub Pages へ公開します。リポジトリの Settings → Pages で Source を「GitHub Actions」にしてください。
+
+## 使用しているオープンソースソフトウェア
+
+ホーム画面の下にある **オープンソースライセンス** から、使用しているソフトウェアの著作権表示とライセンス全文を確認できます。オフラインでも表示できます。ライブラリを追加したときは `scripts/licenses.ts` の一覧にも追加してください（追加し忘れるとビルドが止まります）。
