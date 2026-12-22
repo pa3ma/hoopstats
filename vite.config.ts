@@ -2,11 +2,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { licenses } from './scripts/licenses'
 
 export default defineConfig({
   base: './',
   plugins: [
     react(),
+    licenses(),
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {

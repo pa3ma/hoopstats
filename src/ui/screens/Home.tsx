@@ -112,6 +112,7 @@ export default function Home() {
           {g.games.map(game => <GameRow key={game.id} game={game} events={eventsByGame.get(game.id) ?? []} />)}
         </section>
       ))}
+      <button className="secondary" onClick={() => navigate('/licenses')}>オープンソースライセンス</button>
     </div>
   )
 }

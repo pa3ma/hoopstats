@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { autoDialogs, addRoster, startGame, play, shootingFoul, playerButton, expectScore, expectPeriod } from './helpers'
 
@@ -86,6 +87,15 @@ test('full flow: roster, game, reload, OT, minutes, share, offline', async ({ pa
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByText(`vs ${LONG_OPP}`)).toBeVisible()
+
+  // The license list is available offline and names every Workbox module in the generated service worker.
+  await page.getByRole('button', { name: 'オープンソースライセンス' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'オープンソースライセンス' })).toBeVisible()
+  const runtime = readdirSync('dist').filter(f => /^workbox-.*\.js$/.test(f)).map(f => readFileSync(`dist/${f}`, 'utf8')).join()
+  const workbox = [...new Set([...runtime.matchAll(/workbox:([a-z-]+):/g)].map(m => `workbox-${m[1]}`))]
+  expect(workbox.length).toBeGreaterThan(0)
+  for (const name of workbox) await expect(page.locator('.license li', { hasText: name })).toHaveCount(1)
+  await page.screenshot({ path: 'test-results/licenses.png' })
   await context.setOffline(false)
 })
 
