@@ -5,11 +5,13 @@ import type { FoulType, GamePlayer } from '../../domain/types'
 interface Props {
   opponents: GamePlayer[]
   onSelect: (type: FoulType, fouledPlayerId?: string) => void
+  /** Personal foul by the attacking side: never awards free throws. */
+  onOffensive: () => void
   onClose: () => void
 }
 
 /** Foul type picker. Closing without a choice is treated by the caller as a personal foul. */
-export default function FoulPanel({ opponents, onSelect, onClose }: Props) {
+export default function FoulPanel({ opponents, onSelect, onOffensive, onClose }: Props) {
   const [step, setStep] = useState<'type' | 'fouled'>('type')
 
   return (
@@ -28,6 +30,7 @@ export default function FoulPanel({ opponents, onSelect, onClose }: Props) {
                   {FOUL_TYPE_LABELS[t]}
                 </button>
               ))}
+              <button className="foul-type" onClick={onOffensive}>オフェンス（FTなし）</button>
             </div>
             <button className="secondary" onClick={onClose}>閉じる（パーソナル）</button>
           </>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, deleteEvent, updateEvent } from '../../db/db'
+import { linkedFts } from '../../domain/court'
 import { periodLabel } from '../../domain/stats'
 import { FOUL_TYPES, FOUL_TYPE_LABELS, TEAM_PLAYER_ID } from '../../domain/types'
 import type { EventType, FoulType, Game, GameEvent, Side } from '../../domain/types'
@@ -15,6 +16,9 @@ export const PLAYS: { type: EventType; label: string }[] = [
 ]
 
 export const playLabel = (t: EventType) => PLAYS.find(p => p.type === t)?.label ?? t
+
+/** Deleting a foul also deletes the free throws it awarded; say so on the button. */
+export const deleteLabel = (fts: number) => (fts > 0 ? `削除（FT ${fts}本も消えます）` : '削除')
 
 export function playerLabel(game: Game, side: Side, playerId: string): string {
   if (playerId === TEAM_PLAYER_ID) return side === 'home' ? 'チーム' : '不明'
@@ -87,7 +91,7 @@ export default function EventList({ game, player, onClose }: {
                 <option value={TEAM_PLAYER_ID}>{e.side === 'home' ? 'チーム' : '不明'}</option>
                 {game[e.side].map(p => <option key={p.id} value={p.id}>{`#${p.number} ${p.name}`.trim()}</option>)}
               </select>
-              <button className="secondary" onClick={() => deleteEvent(e.id)}>削除</button>
+              <button className="secondary" onClick={() => deleteEvent(e.id)}>{deleteLabel(linkedFts(events ?? [], e.id).length)}</button>
             </li>
           ))}
           {rows.length === 0 && <li>プレーはありません</li>}

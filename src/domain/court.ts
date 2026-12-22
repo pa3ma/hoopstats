@@ -1,5 +1,5 @@
 import { periodLabel } from './stats';
-import type { FoulType, Game, GameEvent, Side } from './types';
+import type { FoulType, Game, GameEvent, Side, StatLine } from './types';
 
 /** Ids of the players on court; legacy games default to the first five of the list. */
 export function onCourtIds(game: Game, side: Side): string[] {
@@ -52,4 +52,37 @@ export function ftAward(foulType: FoulType, teamFoulsBefore: number): number {
     case 'disqualifying': return 2;
     default: return teamFoulsBefore >= 4 ? 2 : 0;
   }
+}
+
+/** Free throws entered for a foul. */
+export function linkedFts(events: GameEvent[], foulId: string): GameEvent[] {
+  return events.filter(e => (e.type === 'FT_MADE' || e.type === 'FT_MISS') && e.linkedFoulId === foulId);
+}
+
+/** Fouled out or ejected. Only shown: the app never blocks input for the player. */
+export function isOut(s: Pick<StatLine, 'pf' | 'techFouls' | 'unsportsmanlikeFouls' | 'disqualifyingFouls'> | undefined): boolean {
+  return !!s && (s.pf >= 5 || s.techFouls + s.unsportsmanlikeFouls >= 2 || s.disqualifyingFouls >= 1);
+}
+
+export interface PendingFt { foulId: string; side: Side; playerId: string | null; max: number; count: number; period: number }
+
+/**
+ * Free throws still to be entered, derived from the events so that undo, redo and reloads keep them.
+ * The latest foul with unfinished free throws wins.
+ */
+export function pendingFt(events: GameEvent[]): PendingFt | null {
+  let found: PendingFt | null = null;
+  let at = -Infinity;
+  for (const foul of events) {
+    if (foul.type !== 'PF' || !foul.ftMax || foul.ftDone || foul.createdAt < at) continue;
+    const taken = linkedFts(events, foul.id);
+    if (taken.length >= foul.ftMax) continue;
+    at = foul.createdAt;
+    found = {
+      foulId: foul.id, side: foul.side === 'home' ? 'away' : 'home',
+      playerId: foul.ftShooterId ?? taken[0]?.playerId ?? foul.fouledPlayerId ?? null,
+      max: foul.ftMax, count: taken.length, period: foul.period,
+    };
+  }
+  return found;
 }

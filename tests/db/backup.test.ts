@@ -33,7 +33,10 @@ beforeEach(async () => {
 describe('backup', () => {
   it('round trip restores all tables', async () => {
     await seed();
+    // Undo history stays on the device.
+    await db.games.toCollection().modify(g => { delete g.undo; delete g.redo; });
     const before = await snapshot();
+    await db.games.toCollection().modify({ undo: [], redo: [] });
     const file = await exportAll();
     expect(file.app).toBe('hoopstats');
     expect(file.version).toBe(1);

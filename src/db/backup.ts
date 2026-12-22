@@ -22,6 +22,14 @@ const EVENT_TYPES: readonly EventType[] = [
   'OREB', 'DREB', 'AST', 'STL', 'BLK', 'TO', 'PF',
 ];
 
+/** Undo history is a device-local convenience and never travels with a backup. */
+function withoutHistory(g: Game): Game {
+  const copy = { ...g };
+  delete copy.undo;
+  delete copy.redo;
+  return copy;
+}
+
 export async function exportAll(): Promise<BackupFile> {
   return db.transaction('r', db.roster, db.tournaments, db.games, db.events, async () => ({
     app: 'hoopstats' as const,
@@ -29,7 +37,7 @@ export async function exportAll(): Promise<BackupFile> {
     exportedAt: new Date().toISOString(),
     roster: await db.roster.toArray(),
     tournaments: await db.tournaments.toArray(),
-    games: await db.games.toArray(),
+    games: (await db.games.toArray()).map(withoutHistory),
     events: await db.events.toArray(),
     teamName: localStorage.getItem(TEAM_KEY) ?? '',
   }));
@@ -81,7 +89,9 @@ function parseBackup(json: string): BackupFile {
     if (typeof e.gameId !== 'string' || !EVENT_TYPES.includes(e.type as EventType)) throw new BackupFormatError();
     if (e.foulType !== undefined && !FOUL_TYPES.includes(e.foulType as FoulType)) throw new BackupFormatError();
     if (e.andOne !== undefined && typeof e.andOne !== 'boolean') throw new BackupFormatError();
-    for (const k of ['fouledPlayerId', 'linkedFoulId'] as const) {
+    if (e.ftMax !== undefined && typeof e.ftMax !== 'number') throw new BackupFormatError();
+    if (e.ftDone !== undefined && typeof e.ftDone !== 'boolean') throw new BackupFormatError();
+    for (const k of ['fouledPlayerId', 'linkedFoulId', 'ftShooterId'] as const) {
       if (e[k] !== undefined && typeof e[k] !== 'string') throw new BackupFormatError();
     }
   }
@@ -90,7 +100,7 @@ function parseBackup(json: string): BackupFile {
     exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : '',
     roster: roster as unknown as RosterPlayer[],
     tournaments: tournaments as unknown as Tournament[],
-    games: games as unknown as Game[],
+    games: (games as unknown as Game[]).map(withoutHistory),
     events: events as unknown as GameEvent[],
     ...(typeof data.teamName === 'string' ? { teamName: data.teamName } : {}),
   };

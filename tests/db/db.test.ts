@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   db, createDb, createGame, createTournament, addRosterPlayer, updateRosterPlayer,
-  recordEvent, undoLastEvent, deleteEvent, updateEvent, setPeriod, setMinutes,
+  recordEvent, undoLast, deleteEvent, updateEvent, setPeriod, setMinutes,
   addAwayPlayer, addHomePlayer, removeLastPeriod, finishGame, reopenGame, getGameEvents, newId,
 } from '../../src/db/db';
 import type { GamePlayer } from '../../src/domain/types';
@@ -47,15 +47,15 @@ describe('db repository', () => {
     expect((await getGameEvents(g.id)).map(e => e.id)).toEqual(ids);
   });
 
-  it('undoLastEvent removes only the newest event', async () => {
+  it('undoLast removes only the newest event', async () => {
     const g = await mkGame();
     const a = await recordEvent(g.id, 'home', 'h1', 'FG2_MADE');
     const b = await recordEvent(g.id, 'home', 'h1', 'AST');
-    const removed = await undoLastEvent(g.id);
+    const removed = (await undoLast(g.id))?.evAfter[0];
     expect(removed?.id).toBe(b.id);
     expect((await getGameEvents(g.id)).map(e => e.id)).toEqual([a.id]);
-    await undoLastEvent(g.id);
-    expect(await undoLastEvent(g.id)).toBeUndefined();
+    await undoLast(g.id);
+    expect(await undoLast(g.id)).toBeUndefined();
   });
 
   it('setPeriod 5 extends periodCount for overtime', async () => {

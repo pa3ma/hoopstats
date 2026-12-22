@@ -1,7 +1,7 @@
 import { IMAGE_COLUMNS, type ImageLayout } from './layout';
 
 // Canvas is wider than 1200 so that 28px body text fits without squeezing.
-const WIDTH = 1320;
+const WIDTH = 1396;
 const PAD = 24;
 const FONT = "-apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif";
 const BODY_PX = 28;
@@ -10,8 +10,9 @@ const TITLE_PX = 40;
 const SCORE_PX = 56;
 const HEADER_H = 150;
 // Column widths (px) matching IMAGE_COLUMNS; sums to WIDTH - 2 * PAD.
-// Name column fits 8 full-width Japanese characters; FG/3P/FT fit '10-20'.
-const COL_W = [46, 236, 76, 74, 90, 90, 90, 54, 54, 72, 72, 70, 70, 54, 48, 76];
+// Name column fits 8 full-width Japanese characters; FG/3P/FT fit '40-88'.
+// Numbers are never shortened: only left-aligned name cells get an ellipsis.
+const COL_W = [64, 236, 76, 74, 106, 106, 106, 54, 54, 72, 72, 70, 70, 54, 58, 76];
 const NAME_COL = 1;
 
 function computeHeight(layout: ImageLayout): number {
@@ -40,8 +41,8 @@ function drawRow(
   ctx.textBaseline = 'middle';
   let x = PAD;
   cells.forEach((rawText, i) => {
-    const text = fitText(ctx, rawText, widths[i] - 12);
     const left = opts.leftCols.includes(i);
+    const text = left ? fitText(ctx, rawText, widths[i] - 12) : rawText;
     ctx.textAlign = left ? 'left' : 'right';
     ctx.fillText(text, left ? x + 6 : x + widths[i] - 6, y + ROW_H / 2, widths[i] - 12);
     x += widths[i];
