@@ -11,6 +11,7 @@ import EventList from '../components/EventList'
 import MinutesDialog from '../components/MinutesDialog'
 import { navigate } from '../../App'
 import { getTeamName } from './Home'
+import { APP_NAME } from '../../appName'
 
 const COLUMNS = ['#', '名前', 'MIN', 'PTS', 'FG', 'FG%', '3P', '3P%', 'FT', 'FT%',
   'OR', 'DR', 'REB', 'AST', 'STL', 'BLK', 'TO', 'PF', 'FT与', 'EFF', 'AST/TO']
@@ -99,7 +100,7 @@ export default function GameResult({ gameId }: { gameId: string }) {
       const files: File[] = []
       for (let i = 0; i < layouts.length; i++) {
         const blob = await renderLayoutToPng(layouts[i])
-        files.push(new File([blob], `hoopstats-${g.date.replace(/-/g, '')}-${safeName(g.opponentName)}-${i + 1}.png`, { type: 'image/png' }))
+        files.push(new File([blob], `${APP_NAME}-${g.date.replace(/-/g, '')}-${safeName(g.opponentName)}-${i + 1}.png`, { type: 'image/png' }))
       }
       if ((await shareImages(files)) === 'downloaded') setMessage('画像を保存しました')
     } catch {

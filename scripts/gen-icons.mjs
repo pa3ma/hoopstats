@@ -1,4 +1,4 @@
-// Generates placeholder PNG icons (dark square, orange ball, "HS" bars) with pure PNG encoding.
+// Generates placeholder PNG icons (dark square, orange ball) with pure PNG encoding.
 import { deflateSync } from 'node:zlib'
 import { mkdirSync, writeFileSync } from 'node:fs'
 

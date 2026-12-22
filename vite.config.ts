@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { licenses } from './scripts/licenses'
+import { APP_NAME } from './src/appName'
 
 export default defineConfig({
   base: './',
@@ -12,8 +13,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'HoopStats',
-        short_name: 'HoopStats',
+        name: APP_NAME,
+        short_name: APP_NAME,
         display: 'standalone',
         orientation: 'landscape',
         start_url: './',
