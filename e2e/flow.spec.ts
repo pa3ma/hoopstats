@@ -18,6 +18,8 @@ test('full flow: roster, game, reload, OT, minutes, share, offline', async ({ pa
   await play(page, 'home', '#10', 'DREB', 2)
   await shootingFoul(page, 'away', '#4')
   await play(page, 'home', '#15', 'FT○', 2)
+  await page.getByRole('button', { name: 'FT終了' }).click() // two of up to three taken
+  await expect(page.locator('.ft-banner')).toHaveCount(0)
   await play(page, 'away', '#4', '2P○', 3)
   await play(page, 'away', '#9', '3P○')
   await play(page, 'away', '#9', 'PF', 2)
@@ -33,6 +35,8 @@ test('full flow: roster, game, reload, OT, minutes, share, offline', async ({ pa
   await play(page, 'home', '#10', '2P○', 2)
   await shootingFoul(page, 'home', '#7')
   await play(page, 'away', '#4', 'FT○', 2)
+  await page.getByRole('button', { name: 'FT終了' }).click() // two of up to three taken
+  await expect(page.locator('.ft-banner')).toHaveCount(0)
   await expect(page.locator('.live-score')).toHaveText('29 - 11') // wait for writes before reloading
   await page.reload()
   await expect(page.locator('.live-period')).toHaveText('Q2')
