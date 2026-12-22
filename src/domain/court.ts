@@ -53,3 +53,27 @@ export function ftAward(foulType: FoulType, teamFoulsBefore: number): number {
     default: return teamFoulsBefore >= 4 ? 2 : 0;
   }
 }
+
+export interface PendingFt { foulId: string; side: Side; playerId: string | null; max: number; count: number; period: number }
+
+/**
+ * Free throws still to be entered, derived from the events so that undo, redo and reloads keep them.
+ * The latest foul with unfinished free throws wins.
+ */
+export function pendingFt(events: GameEvent[]): PendingFt | null {
+  const isFt = (e: GameEvent) => e.type === 'FT_MADE' || e.type === 'FT_MISS';
+  let found: PendingFt | null = null;
+  let at = -Infinity;
+  for (const foul of events) {
+    if (foul.type !== 'PF' || !foul.ftMax || foul.ftDone || foul.createdAt < at) continue;
+    const taken = events.filter(e => isFt(e) && e.linkedFoulId === foul.id);
+    if (taken.length >= foul.ftMax) continue;
+    at = foul.createdAt;
+    found = {
+      foulId: foul.id, side: foul.side === 'home' ? 'away' : 'home',
+      playerId: foul.ftShooterId ?? taken[0]?.playerId ?? foul.fouledPlayerId ?? null,
+      max: foul.ftMax, count: taken.length, period: foul.period,
+    };
+  }
+  return found;
+}

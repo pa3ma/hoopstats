@@ -84,14 +84,13 @@ describe('fouls in live input', () => {
     expect(ft).toMatchObject({ playerId: 'h7', type: 'FT_MADE', linkedFoulId: foul.id });
   });
 
-  it('selecting another player clears FT pending', async () => {
+  it('selecting another teammate before the first throw makes them the shooter', async () => {
     await setup();
     click(/#7 田中/); click('2P○');
     fireEvent.click(await screen.findByRole('button', { name: '＋1（カウント）' }));
     await screen.findByText('FT待ち: #7 田中');
     click(/#8 鈴木/);
-    expect(screen.queryByText(/FT待ち/)).toBeNull();
-    expect((screen.getByRole('button', { name: 'FT○' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByText('FT待ち: #8 鈴木')).toBeTruthy();
   });
 
   it('undo hides and-one button', async () => {
@@ -121,6 +120,8 @@ describe('foul display', () => {
       click(/#7 田中/); click('PF');
       fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: 'テクニカル' }));
       await waitFor(async () => expect(await db.events.count()).toBe(i + 1));
+      fireEvent.click(await screen.findByRole('button', { name: 'FT終了' }));
+      await waitFor(() => expect(screen.queryByText('FT待ち')).toBeNull());
     }
     const boxes = await screen.findByLabelText('#7 ファウル T T');
     expect(boxes.className).toContain('foul-warn');

@@ -21,14 +21,24 @@ export interface Game {
   onCourt?: { home: string[]; away: string[] };
   // Timeouts used per segment: 0 = first half, 1 = second half, 2+ = each overtime.
   timeouts?: { home: number[]; away: number[] };
+  // Undo / redo stacks, newest last. Local only: not part of backups.
+  undo?: HistoryEntry[]; redo?: HistoryEntry[];
 }
 export interface GameEvent { id: string; gameId: string; side: Side; playerId: string;
   type: EventType; period: number; createdAt: number;
   // PF only; absent foulType means 'personal' (legacy data).
   foulType?: FoulType; fouledPlayerId?: string; andOne?: boolean;
   // FT_MADE / FT_MISS only: the foul that awarded the free throw.
-  linkedFoulId?: string }
-export type EventExtra = Pick<GameEvent, 'foulType' | 'fouledPlayerId' | 'andOne' | 'linkedFoulId'>;
+  linkedFoulId?: string;
+  // PF only: most free throws it awards, whether they were ended early, and a shooter chosen afterwards.
+  ftMax?: number; ftDone?: boolean; ftShooterId?: string }
+/** One undoable operation: the event rows and game fields before and after it. */
+export interface HistoryEntry {
+  kind: 'record' | 'edit' | 'delete' | 'sub' | 'timeout' | 'ftEnd';
+  evBefore: GameEvent[]; evAfter: GameEvent[];
+  gameBefore?: Pick<Game, 'onCourt' | 'timeouts'>; gameAfter?: Pick<Game, 'onCourt' | 'timeouts'>;
+}
+export type EventExtra = Pick<GameEvent, 'foulType' | 'fouledPlayerId' | 'andOne' | 'linkedFoulId' | 'ftMax' | 'ftDone'>;
 export interface StatLine {
   fg2m: number; fg2a: number | null; fg3m: number; fg3a: number | null; ftm: number; fta: number | null;
   fgm: number; fga: number | null;
