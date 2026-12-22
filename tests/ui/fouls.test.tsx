@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { otherFoul } from './helpers';
 import App from '../../src/App';
 import { db, createGame } from '../../src/db/db';
 import type { Game } from '../../src/domain/types';
@@ -26,54 +27,49 @@ beforeEach(async () => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('fouls in live input', () => {
-  it('PF opens panel and closing records personal', async () => {
+  it('通常 records a personal foul without a dialog', async () => {
     await setup();
-    click(/#7 田中/); click('PF');
-    const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
-    fireEvent.click(within(panel).getByRole('button', { name: '閉じる（パーソナル）' }));
+    click(/^#7 田中/); click('ファウル 通常');
     await waitFor(async () => expect(await db.events.count()).toBe(1));
     expect((await events())[0]).toMatchObject({ type: 'PF', foulType: 'personal', playerId: 'h7' });
-    expect(screen.queryByRole('dialog', { name: 'ファウルの種類' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('backdrop tap on fouled-player step records shooting, not personal', async () => {
+  it('shooting foul waits for free throws before the shooter is known', async () => {
     await setup();
-    click(/#4/); click('PF');
-    const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'シューティング' }));
-    fireEvent.click(panel.parentElement!);
+    click(/^#4 /); click('ファウル シュート2本');
     await waitFor(async () => expect(await db.events.count()).toBe(1));
-    expect((await events())[0]).toMatchObject({ type: 'PF', foulType: 'shooting' });
+    expect((await events())[0]).toMatchObject({ type: 'PF', foulType: 'shooting', ftMax: 2 });
     expect(await screen.findByText('FT待ち')).toBeTruthy();
+    click('FT○');
+    await new Promise(r => setTimeout(r, 50));
+    expect(await db.events.count()).toBe(1);
   });
 
   it('technical from panel records foulType technical', async () => {
     await setup();
-    click(/#7 田中/); click('PF');
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: 'テクニカル' }));
+    click(/^#7 田中/); await otherFoul('テクニカル');
     await waitFor(async () => expect((await events())[0]?.foulType).toBe('technical'));
   });
 
   it('shooting with fouled player creates FT pending and links next FT', async () => {
     await setup();
-    click(/#4/); click('PF');
-    const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'シューティング' }));
-    fireEvent.click(within(panel).getByRole('button', { name: /#7 田中/ }));
+    click(/^#4 /); click('ファウル シュート3本');
+    await screen.findByText('FT待ち'); click(/^#7 田中/);
     expect(await screen.findByText('FT待ち: #7 田中')).toBeTruthy();
     click('FT○');
     await waitFor(async () => expect(await db.events.count()).toBe(2));
     click('FT○');
     await waitFor(async () => expect(await db.events.count()).toBe(3));
     const [foul, ft1, ft2] = await events();
-    expect(foul).toMatchObject({ side: 'away', playerId: 'a4', foulType: 'shooting', fouledPlayerId: 'h7' });
+    expect(foul).toMatchObject({ side: 'away', playerId: 'a4', foulType: 'shooting', ftShooterId: 'h7' });
     expect(ft1).toMatchObject({ side: 'home', playerId: 'h7', type: 'FT_MADE', linkedFoulId: foul.id });
     expect(ft2.linkedFoulId).toBe(foul.id);
   });
 
   it('and-one records away TEAM shooting foul and links FT', async () => {
     await setup();
-    click(/#7 田中/); click('2P○');
+    click(/^#7 田中/); click('2P○');
     fireEvent.click(await screen.findByRole('button', { name: '＋1（カウント）' }));
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルした選手' })).getByRole('button', { name: '不明' }));
     expect(await screen.findByText('FT待ち: #7 田中')).toBeTruthy();
@@ -87,17 +83,17 @@ describe('fouls in live input', () => {
 
   it('selecting another teammate before the first throw makes them the shooter', async () => {
     await setup();
-    click(/#7 田中/); click('2P○');
+    click(/^#7 田中/); click('2P○');
     fireEvent.click(await screen.findByRole('button', { name: '＋1（カウント）' }));
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルした選手' })).getByRole('button', { name: '不明' }));
     await screen.findByText('FT待ち: #7 田中');
-    click(/#8 鈴木/);
+    click(/^#8 鈴木/);
     expect(await screen.findByText('FT待ち: #8 鈴木')).toBeTruthy();
   });
 
   it('undo hides and-one button', async () => {
     await setup();
-    click(/#7 田中/); click('2P○');
+    click(/^#7 田中/); click('2P○');
     await screen.findByRole('button', { name: '＋1（カウント）' });
     click('取り消し');
     await waitFor(() => expect(screen.queryByRole('button', { name: '＋1（カウント）' })).toBeNull());
@@ -105,8 +101,7 @@ describe('fouls in live input', () => {
 
   it('event list changes foul type', async () => {
     await setup();
-    click(/#7 田中/); click('PF');
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: 'パーソナル' }));
+    click(/^#7 田中/); click('ファウル 通常');
     await waitFor(async () => expect(await db.events.count()).toBe(1));
     click('プレー一覧');
     const sel = await screen.findByRole('combobox', { name: 'ファウルの種類を変更' });
@@ -119,8 +114,7 @@ describe('foul display', () => {
   it('two technicals mark foul boxes warn', async () => {
     await setup();
     for (let i = 0; i < 2; i++) {
-      click(/#7 田中/); click('PF');
-      fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: 'テクニカル' }));
+      click(/^#7 田中/); await otherFoul('テクニカル');
       await waitFor(async () => expect(await db.events.count()).toBe(i + 1));
       fireEvent.click(await screen.findByRole('button', { name: 'FT終了' }));
       await waitFor(() => expect(screen.queryByText('FT待ち')).toBeNull());
@@ -131,8 +125,7 @@ describe('foul display', () => {
 
   it('disqualifying marks foul boxes warn with D', async () => {
     await setup();
-    click(/#8 鈴木/); click('PF');
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: '失格' }));
+    click(/^#8 鈴木/); await otherFoul('失格');
     const boxes = await screen.findByLabelText('#8 ファウル D');
     expect(boxes.className).toContain('foul-warn');
   });

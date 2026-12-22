@@ -35,17 +35,28 @@ export async function play(page: Page, side: 'home' | 'away', label: string, typ
   for (let i = 0; i < n; i++) {
     await playerButton(page, side, label).click()
     await page.getByRole('button', { name: type, exact: true }).click()
-    // PF opens the foul-type panel; closing it records a personal foul.
-    if (type === 'PF') await page.getByRole('button', { name: '閉じる（パーソナル）' }).click()
   }
 }
 
-/** Record a shooting foul by `label` on `side` with no fouled player chosen, so the other side gets FTs. */
-export async function shootingFoul(page: Page, side: 'home' | 'away', label: string) {
+/** Record a two-shot foul by `label` on `side`, then the free throws of `shooter` from the other side. */
+export async function shootingFoul(page: Page, side: 'home' | 'away', label: string, shooter: string, throws: string[]) {
   await playerButton(page, side, label).click()
-  await page.getByRole('button', { name: 'PF', exact: true }).click()
-  await page.getByRole('button', { name: 'シューティング' }).click()
-  await page.getByRole('button', { name: '指定しない' }).click()
+  await page.getByRole('button', { name: 'ファウル シュート2本' }).click()
+  await expect(page.locator('.ft-banner')).toBeVisible()
+  await playerButton(page, side === 'home' ? 'away' : 'home', shooter).click()
+  for (const [i, t] of throws.entries()) {
+    await expect(page.locator('.ft-count')).toHaveText(`${i}/2`)
+    await page.getByRole('button', { name: t, exact: true }).click()
+  }
+  await expect(page.locator('.ft-banner')).toHaveCount(0)
+}
+
+/** Both team scores and the current period as shown on the live screen. */
+export async function expectScore(page: Page, home: number, away: number) {
+  await expect(page.locator('.team-score')).toHaveText([String(home), String(away)])
+}
+export async function expectPeriod(page: Page, label: string) {
+  await expect(page.locator('.period-switch .current')).toHaveText(label)
 }
 
 /** The court player button whose label starts with `label` (e.g. "#7"). */

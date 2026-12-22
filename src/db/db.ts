@@ -186,7 +186,7 @@ export async function deleteEvent(id: string): Promise<void> {
 }
 
 export async function updateEvent(
-  id: string, patch: Partial<Pick<GameEvent, 'side' | 'playerId' | 'type' | 'period' | 'foulType' | 'fouledPlayerId'>>,
+  id: string, patch: Partial<Pick<GameEvent, 'side' | 'playerId' | 'type' | 'period' | 'foulType' | 'fouledPlayerId' | 'ftMax'>>,
 ): Promise<void> {
   await changeEvent(id, 'edit', async (ev, game) => {
     if (patch.period !== undefined
@@ -194,7 +194,10 @@ export async function updateEvent(
       throw new RangeError(`period must be an integer between 1 and ${game.periodCount}`);
     }
     const next: GameEvent = { ...ev, ...patch };
-    if (patch.foulType !== undefined && patch.foulType !== (ev.foulType ?? 'personal')) {
+    if (patch.ftMax !== undefined) {
+      // An explicit number of throws: ask for whatever is still missing.
+      next.ftDone = false;
+    } else if (patch.foulType !== undefined && patch.foulType !== (ev.foulType ?? 'personal')) {
       // The corrected type may award free throws; ask for them unless some were already entered.
       const all = await getGameEvents(ev.gameId);
       const before = teamFouls(all.filter(e => e.createdAt < ev.createdAt), ev.side, ev.period);

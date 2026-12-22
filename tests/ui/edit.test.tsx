@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { score } from './helpers';
 import App from '../../src/App';
 import { db, createGame, recordEvent } from '../../src/db/db';
 import type { Game } from '../../src/domain/types';
@@ -24,10 +25,8 @@ beforeEach(async () => {
 describe('FT mode', () => {
   it('only FT buttons work while free throws are pending; FT終了 returns to normal', async () => {
     await setup();
-    click(/^#4/); click('PF');
-    const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'シューティング' }));
-    fireEvent.click(within(panel).getByRole('button', { name: /#7 田中/ }));
+    click(/^#4 /); click('ファウル シュート3本');
+    await screen.findByText('FT待ち'); click(/^#7 田中/);
     await screen.findByText('FT待ち: #7 田中');
     expect(btn('2P○').disabled).toBe(true);
     expect(btn('OREB').disabled).toBe(true);
@@ -67,7 +66,7 @@ describe('corrections', () => {
     click(/^#7 田中/);
     click('プレー一覧');
     const d = await screen.findByRole('dialog', { name: 'プレー一覧' });
-    expect(within(d).getAllByTestId('event-row')).toHaveLength(1);
+    expect(await within(d).findAllByTestId('event-row')).toHaveLength(1);
     fireEvent.click(within(d).getByRole('button', { name: '全員を表示' }));
     expect(within(d).getAllByTestId('event-row')).toHaveLength(2);
   });
@@ -78,11 +77,11 @@ describe('redo', () => {
     await setup();
     expect(btn('やり直し').disabled).toBe(true);
     click(/^#7 田中/); click('3P○');
-    await screen.findByText('3 - 0');
+    await score(3, 0);
     click('取り消し');
-    await screen.findByText('0 - 0');
+    await score(0, 0);
     click('やり直し');
-    await screen.findByText('3 - 0');
+    await score(3, 0);
     expect(await db.events.count()).toBe(1);
     await waitFor(() => expect(btn('やり直し').disabled).toBe(true));
   });
@@ -90,11 +89,11 @@ describe('redo', () => {
   it('a new play clears the redo history', async () => {
     await setup();
     click(/^#7 田中/); click('3P○');
-    await screen.findByText('3 - 0');
+    await score(3, 0);
     click('取り消し');
-    await screen.findByText('0 - 0');
+    await score(0, 0);
     click(/^#8 鈴木/); click('2P○');
-    await screen.findByText('2 - 0');
+    await score(2, 0);
     expect(btn('やり直し').disabled).toBe(true);
   });
 });

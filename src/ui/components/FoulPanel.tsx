@@ -1,52 +1,26 @@
-import { useState } from 'react'
-import { FOUL_TYPES, FOUL_TYPE_LABELS } from '../../domain/types'
-import type { FoulType, GamePlayer } from '../../domain/types'
+import { FOUL_TYPE_LABELS } from '../../domain/types'
+import type { FoulType } from '../../domain/types'
 
 interface Props {
-  opponents: GamePlayer[]
-  onSelect: (type: FoulType, fouledPlayerId?: string) => void
+  onSelect: (type: FoulType) => void
   /** Personal foul by the attacking side: never awards free throws. */
   onOffensive: () => void
   onClose: () => void
 }
 
-/** Foul type picker. Closing without a choice is treated by the caller as a personal foul. */
-export default function FoulPanel({ opponents, onSelect, onOffensive, onClose }: Props) {
-  const [step, setStep] = useState<'type' | 'fouled'>('type')
-
+/** The less common fouls; common ones have their own play buttons. Closing records nothing. */
+export default function FoulPanel({ onSelect, onOffensive, onClose }: Props) {
   return (
-    <div className="modal-backdrop" onClick={e => { if (e.target !== e.currentTarget) return; if (step === 'fouled') onSelect('shooting'); else onClose() }}>
+    <div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="modal foul-panel" role="dialog" aria-label="ファウルの種類">
-        {step === 'type' ? (
-          <>
-            <h2>ファウルの種類</h2>
-            <div className="foul-types">
-              {FOUL_TYPES.map(t => (
-                <button
-                  key={t}
-                  className={`foul-type foul-${t}`}
-                  onClick={() => (t === 'shooting' ? setStep('fouled') : onSelect(t))}
-                >
-                  {FOUL_TYPE_LABELS[t]}
-                </button>
-              ))}
-              <button className="foul-type" onClick={onOffensive}>オフェンス（FTなし）</button>
-            </div>
-            <button className="secondary" onClick={onClose}>閉じる（パーソナル）</button>
-          </>
-        ) : (
-          <>
-            <h2>ファウルを受けた選手</h2>
-            <div className="foul-types">
-              {opponents.map(p => (
-                <button key={p.id} className="pbtn" onClick={() => onSelect('shooting', p.id)}>
-                  {`#${p.number} ${p.name}`.trim()}
-                </button>
-              ))}
-              <button className="secondary" onClick={() => onSelect('shooting')}>指定しない</button>
-            </div>
-          </>
-        )}
+        <h2>ファウルの種類</h2>
+        <div className="foul-types">
+          <button className="foul-type" onClick={onOffensive}>オフェンス（FTなし）</button>
+          {(['technical', 'unsportsmanlike', 'disqualifying'] as const).map(t => (
+            <button key={t} className={`foul-type foul-${t}`} onClick={() => onSelect(t)}>{FOUL_TYPE_LABELS[t]}</button>
+          ))}
+        </div>
+        <button className="secondary" onClick={onClose}>やめる</button>
       </div>
     </div>
   )

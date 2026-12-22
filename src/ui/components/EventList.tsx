@@ -26,15 +26,18 @@ export function playerLabel(game: Game, side: Side, playerId: string): string {
   return p ? `#${p.number} ${p.name}`.trim() : '?'
 }
 
-export default function EventList({ game, player, onClose }: {
-  game: Game; player?: { side: Side; playerId: string }; onClose: () => void
+export default function EventList({ game, player, eventId, onClose }: {
+  game: Game; player?: { side: Side; playerId: string }; eventId?: string; onClose: () => void
 }) {
+  // Opened for one play: show only that play, and close once it is deleted.
+  const [one, setOne] = useState(eventId ?? null)
   // Opened for one player: show that player's plays across all periods.
   const [only, setOnly] = useState(player ?? null)
-  const [filter, setFilter] = useState<string>(player ? 'all' : String(game.currentPeriod))
+  const [filter, setFilter] = useState<string>(player || eventId ? 'all' : String(game.currentPeriod))
   const events = useLiveQuery(() => db.events.where('gameId').equals(game.id).toArray(), [game.id])
   const rows = (events ?? [])
     .filter((e: GameEvent) => filter === 'all' || e.period === Number(filter))
+    .filter((e: GameEvent) => !one || e.id === one)
     .filter((e: GameEvent) => !only || (e.side === only.side && e.playerId === only.playerId))
     .sort((a, b) => b.createdAt - a.createdAt)
 
@@ -49,7 +52,7 @@ export default function EventList({ game, player, onClose }: {
               <option key={p} value={String(p)}>{periodLabel(p)}</option>
             ))}
           </select>
-          {only && <button className="secondary" onClick={() => setOnly(null)}>全員を表示</button>}
+          {(only || one) && <button className="secondary" onClick={() => { setOnly(null); setOne(null) }}>全員を表示</button>}
           <button className="secondary" onClick={onClose}>閉じる</button>
         </div>
         <ul className="plain event-list">
@@ -91,7 +94,7 @@ export default function EventList({ game, player, onClose }: {
                 <option value={TEAM_PLAYER_ID}>{e.side === 'home' ? 'チーム' : '不明'}</option>
                 {game[e.side].map(p => <option key={p.id} value={p.id}>{`#${p.number} ${p.name}`.trim()}</option>)}
               </select>
-              <button className="secondary" onClick={() => deleteEvent(e.id)}>{deleteLabel(linkedFts(events ?? [], e.id).length)}</button>
+              <button className="secondary" onClick={() => void deleteEvent(e.id).then(() => { if (one) onClose() })}>{deleteLabel(linkedFts(events ?? [], e.id).length)}</button>
             </li>
           ))}
           {rows.length === 0 && <li>プレーはありません</li>}

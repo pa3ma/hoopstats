@@ -82,13 +82,9 @@ describe('court and bench', () => {
     await waitFor(() => expect(within(table).getAllByRole('cell').map(c => c.textContent).slice(0, 2)).toEqual(['3', '0']));
   });
 
-  it('shooting foul on a bench player does not preselect the hidden player', async () => {
+  it('a pending shooter who sits on the bench is not preselected', async () => {
     await setup();
-    fireEvent.click(within(screen.getByRole('group', { name: '相手コート' })).getByRole('button', { name: /^#4/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'PF' }));
-    const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'シューティング' }));
-    fireEvent.click(within(panel).getByRole('button', { name: /#6 選手6/ }));
+    await recordEvent(game.id, 'away', 'a4', 'PF', { foulType: 'shooting', ftMax: 3, fouledPlayerId: 'h6' });
     await screen.findByText('FT待ち: #6 選手6');
     fireEvent.click(screen.getByRole('button', { name: 'FT○' }));
     await new Promise(r => setTimeout(r, 50));
@@ -97,11 +93,10 @@ describe('court and bench', () => {
 
   it('subbing out the pending shooter moves FT pending to the substitute', async () => {
     await setup();
-    fireEvent.click(within(screen.getByRole('group', { name: '相手コート' })).getByRole('button', { name: /^#4/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'PF' }));
-    const panel = await screen.findByRole('dialog', { name: 'ファウルの種類' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'シューティング' }));
-    fireEvent.click(within(panel).getByRole('button', { name: /#1 選手1/ }));
+    fireEvent.click(within(screen.getByRole('group', { name: '相手コート' })).getByRole('button', { name: /^#4 / }));
+    fireEvent.click(screen.getByRole('button', { name: 'ファウル シュート3本' }));
+    await screen.findByText('FT待ち');
+    fireEvent.click(within(court()).getByRole('button', { name: /^#1 / }));
     await screen.findByText('FT待ち: #1 選手1');
     fireEvent.click(within(bench()).getByRole('button', { name: /^#6 / }));
     fireEvent.click(within(court()).getByRole('button', { name: /^#1 / }));

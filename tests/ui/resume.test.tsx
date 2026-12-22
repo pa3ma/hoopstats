@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { otherFoul, score } from './helpers';
 import App from '../../src/App';
 import { db, createGame, recordEvent } from '../../src/db/db';
 import type { Game } from '../../src/domain/types';
@@ -18,11 +19,9 @@ const court = (side = '自チーム') => within(screen.getByRole('group', { name
 const tap = (n: number) => fireEvent.click(court().getByRole('button', { name: new RegExp(`^#${n} 選手`) }));
 const events = async () => (await db.events.toArray()).sort((a, b) => a.createdAt - b.createdAt);
 async function shootingFoul() {
-  fireEvent.click(court('相手').getByRole('button', { name: /^#9(?! ファウル)/ })); click('PF');
-  const d = within(await screen.findByRole('dialog', { name: 'ファウルの種類' }));
-  fireEvent.click(d.getByRole('button', { name: 'シューティング' }));
-  fireEvent.click(d.getByRole('button', { name: /#1 選手1/ }));
+  fireEvent.click(court('相手').getByRole('button', { name: /^#9(?! ファウル)/ })); click('ファウル シュート3本');
   await screen.findByText('0/3');
+  tap(1); await screen.findByText('FT待ち: #1 選手1');
 }
 
 beforeEach(async () => {
@@ -64,7 +63,7 @@ describe('free throws survive interruptions', () => {
     await recordEvent(game.id, 'away', 'a9', 'PF', { foulType: 'personal' });
     click('Q2');
     fireEvent.click(await screen.findByRole('button', { name: '#9 ファウル1を修正' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'シューティング' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'シュート3本' }));
     await screen.findByText('0/3');
     tap(1); await screen.findByText('FT待ち: #1 選手1');
     click('FT○'); await screen.findByText('1/3');
@@ -82,11 +81,11 @@ describe('free throws survive interruptions', () => {
 describe('undo reverts the last operation', () => {
   it('a substitution is undone without losing the previous score, and can be redone', async () => {
     await setup();
-    tap(1); click('2P○'); await screen.findByText('2 - 0');
+    tap(1); click('2P○'); await score(2, 0);
     click(/^#6 選手6/); tap(2);
     await waitFor(() => expect(court().queryByRole('button', { name: /^#2 / })).toBeNull());
     cleanup(); render(<App />); // history survives a reload
-    await screen.findByText('2 - 0');
+    await score(2, 0);
     click('取り消し');
     await waitFor(() => expect(court().getByRole('button', { name: /^#2 / })).toBeTruthy());
     expect(await db.events.count()).toBe(1);
@@ -132,8 +131,7 @@ describe('foul bookkeeping', () => {
     await setup();
     for (let i = 0; i < 4; i++) await recordEvent(game.id, 'home', 'h1', 'PF', { foulType: 'personal', ftMax: 0 });
     await screen.findByLabelText('#1 ファウル P P P P');
-    tap(2); click('PF');
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'ファウルの種類' })).getByRole('button', { name: 'オフェンス（FTなし）' }));
+    tap(2); await otherFoul('オフェンス（FTなし）');
     await screen.findByLabelText('#2 ファウル P');
     expect(screen.queryByText(/FT待ち/)).toBeNull();
     expect((await events())[4]).toMatchObject({ foulType: 'personal', ftMax: 0 });
