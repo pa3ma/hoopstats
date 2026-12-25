@@ -6,7 +6,8 @@ import { fmtMadeAtt, fmtNum, fmtPct } from '../../domain/format'
 import { buildImageLayout, splitForImages } from '../../share/layout'
 import { renderLayoutToPng } from '../../share/render'
 import { shareImages } from '../../share/share'
-import type { Game, StatLine, TeamBox } from '../../domain/types'
+import { sheetRows } from '../../share/sheet'
+import type { Game, GameEvent, StatLine, TeamBox } from '../../domain/types'
 import EventList from '../components/EventList'
 import MinutesDialog from '../components/MinutesDialog'
 import { navigate } from '../../App'
@@ -110,6 +111,16 @@ export default function GameResult({ gameId }: { gameId: string }) {
     }
   }
 
+  async function copyForSheet(g: Game, evs: GameEvent[]) {
+    setMessage('')
+    try {
+      await navigator.clipboard.writeText(sheetRows(g, evs))
+      setMessage('コピーしました。集計シートの「記録」に貼り付けてください')
+    } catch {
+      alert('コピーに失敗しました')
+    }
+  }
+
   async function reopen(g: Game) {
     await reopenGame(g.id)
     navigate(`/game/${g.id}/live`)
@@ -128,6 +139,7 @@ export default function GameResult({ gameId }: { gameId: string }) {
       </table>
       <div className="nav">
         <button disabled={busy} onClick={() => void share(game)}>画像で共有</button>
+        <button className="secondary" onClick={() => void copyForSheet(game, events)}>集計シート用にコピー</button>
         <button className="secondary" onClick={() => setDialog('events')}>プレーを修正</button>
         <button className="secondary" onClick={() => setDialog('minutes')}>MIN を修正</button>
         <button className="secondary" onClick={() => void reopen(game)}>入力に戻す</button>
