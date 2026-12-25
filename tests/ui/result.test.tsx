@@ -69,6 +69,15 @@ describe('GameResult', () => {
     expect(await screen.findByText('画像を保存しました')).toBeTruthy();
   });
 
+  it('copies the home rows for the season sheet', async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await openResult();
+    fireEvent.click(screen.getByRole('button', { name: '集計シート用にコピー' }));
+    expect(await screen.findByText(/コピーしました/)).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith('2026-12-20\tRivals\t7\t田中\t' + '\t0'.repeat(12));
+  });
+
   it('shows not-found message with a home link for an unknown game', async () => {
     window.location.hash = '#/game/nope/result';
     render(<App />);

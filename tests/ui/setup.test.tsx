@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '../../src/App';
 import { db, addRosterPlayer, createGame } from '../../src/db/db';
@@ -111,6 +111,48 @@ describe('Home', () => {
     expect(screen.getByText('大会なし')).toBeTruthy();
     fireEvent.click(screen.getByText('vs Rivals'));
     expect(window.location.hash).toBe(`#/game/${g.id}/live`);
+  });
+
+  it('tells how many games were entered after the last backup', async () => {
+    const mk = () => createGame({
+      tournamentId: null, date: '2026-12-20', opponentName: 'Rivals',
+      home: [{ id: 'h1', number: '4', name: 'Taro' }], away: [],
+    });
+    await mk();
+    localStorage.setItem('hoopstats.lastBackup', String(Date.now() + 1000));
+    window.location.hash = '#/';
+    render(<App />);
+    await screen.findByText('vs Rivals');
+    expect(screen.queryByText(/バックアップ（/)).toBeNull();
+    cleanup();
+    localStorage.setItem('hoopstats.lastBackup', '1000');
+    render(<App />);
+    expect(await screen.findByText(/のあとに入力した試合が1試合あります/)).toBeTruthy();
+  });
+
+  it('a cancelled share is not counted as a backup, a finished one is', async () => {
+    await createGame({
+      tournamentId: null, date: '2026-12-20', opponentName: 'Rivals',
+      home: [{ id: 'h1', number: '4', name: 'Taro' }], away: [],
+    });
+    const share = vi.fn().mockRejectedValueOnce(new DOMException('', 'AbortError')).mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    try {
+      window.location.hash = '#/';
+      render(<App />);
+      await screen.findByText(/日時がまだ記録されていません/);
+      fireEvent.click(screen.getByRole('button', { name: 'バックアップを保存' }));
+      await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+      await new Promise(r => setTimeout(r, 20));
+      expect(localStorage.getItem('hoopstats.lastBackup')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'バックアップを保存' }));
+      await waitFor(() => expect(localStorage.getItem('hoopstats.lastBackup')).not.toBeNull());
+      await waitFor(() => expect(screen.queryByText(/日時がまだ記録されていません/)).toBeNull());
+    } finally {
+      delete (navigator as { canShare?: unknown }).canShare;
+      delete (navigator as { share?: unknown }).share;
+    }
   });
 
   it('stores team name in localStorage', async () => {
